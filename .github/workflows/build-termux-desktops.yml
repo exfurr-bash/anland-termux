@@ -1,0 +1,63 @@
+name: Build Termux desktop packages
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: kwin
+            ref: 721a1e457b32ba6f7a0dbf774e935004fbe1e9ac
+            packages: kwin
+          - component: layer-shell-qt
+            ref: a9826b38eeb4ae5d14c2e19ceba5c88b88e97418
+            packages: layer-shell-qt
+          - component: weston
+            ref: a0be085c6dfbbadd76b0606f26ab2c3526fd2f53
+            packages: weston
+          - component: xwayland
+            ref: 2d448636482ae971c5f3d4757d7da806f9ecff87
+            packages: xwayland
+          - component: mutter
+            ref: 332405a4f63353f701ca48f4c5135d7f8ba64d4c
+            packages: >-
+              libical evolution-data-server gjs gnome-autoar gnome-session
+              gnome-settings-daemon mutter gnome-shell gnome-console
+    name: ${{ matrix.component }} (aarch64)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: lfdevs/termux-packages
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+
+      - name: Build native packages
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          set -euo pipefail
+          read -ra packages <<< "$PACKAGES"
+          ./scripts/run-docker.sh -d ./build-package.sh -I -C -a aarch64 "${packages[@]}"
+
+      - name: Verify and checksum packages
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          set -euo pipefail
+          cd output
+          test -s "${COMPONENT}"_*_aarch64.deb
+          sha256sum *.deb > sha256sums.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: termux-${{ matrix.component }}-aarch64
+          path: |
+            output/*.deb
+            output/sha256sums.txt
+          if-no-files-found: error
