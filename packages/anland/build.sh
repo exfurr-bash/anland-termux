@@ -2,7 +2,7 @@ TERMUX_PKG_HOMEPAGE=https://github.com/lfdevs/anland-termux
 TERMUX_PKG_DESCRIPTION="Anland display daemon for Termux"
 TERMUX_PKG_LICENSE="GPL-3.0"
 TERMUX_PKG_MAINTAINER="@lfdevs"
-TERMUX_PKG_VERSION="5.13.4.1+xclipse1"
+TERMUX_PKG_VERSION="5.13.4.1+xclipse2"
 TERMUX_PKG_SRCURL=https://github.com/exfurr-bash/anland-termux/archive/refs/heads/main.tar.gz
 TERMUX_PKG_SHA256=SKIP_CHECKSUM
 TERMUX_PKG_AUTO_UPDATE=false
@@ -14,6 +14,7 @@ termux_step_make() {
 		-f "$src_dir/Makefile"
 		"SRC_DIR=$src_dir" "BUILD_DIR=$PWD"
 		"CC=$CC" "CPPFLAGS=$CPPFLAGS" "CFLAGS=$CFLAGS" "LDFLAGS=$LDFLAGS"
+		"PREFIX=$TERMUX_PREFIX"
 	)
 	[[ "$TERMUX_QUIET_BUILD" == true ]] && quiet_args=(-s)
 

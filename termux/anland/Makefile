@@ -28,6 +28,8 @@ $(PROGRAM): $(OBJECTS)
 
 $(BUILD_DIR)/anland.o $(BUILD_DIR)/bridge.o: $(SRC_DIR)/bridge.h
 
+$(BUILD_DIR)/bridge.o: override CPPFLAGS += -DANLAND_LIBEXECDIR='"$(LIBEXECDIR)"'
+
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p "$(@D)"
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wall -Wextra -Wpedantic -std=c11 -c -o "$@" "$<"

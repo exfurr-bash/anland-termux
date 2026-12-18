@@ -17,7 +17,7 @@
 #define APP_PROCESS "/system/bin/app_process"
 #define BRIDGE_JAR "anland-bridge.jar"
 
-static bool find_bridge_jar(char *jar, size_t size)
+static bool find_relative_bridge_jar(char *jar, size_t size)
 {
     char executable[PATH_MAX];
     ssize_t len = readlink("/proc/self/exe", executable, sizeof(executable) - 1);
@@ -35,6 +35,17 @@ static bool find_bridge_jar(char *jar, size_t size)
 
     /* The local build script puts the companion JAR next to its executable. */
     n = snprintf(jar, size, "%s/%s", executable, BRIDGE_JAR);
+    return n >= 0 && (size_t)n < size && access(jar, R_OK) == 0;
+}
+
+static bool find_bridge_jar(char *jar, size_t size)
+{
+    if (find_relative_bridge_jar(jar, size))
+        return true;
+
+    /* Termux can execute binaries through linker64. In that case
+     * /proc/self/exe points to the linker, not the installed daemon. */
+    int n = snprintf(jar, size, "%s/%s", ANLAND_LIBEXECDIR, BRIDGE_JAR);
     return n >= 0 && (size_t)n < size && access(jar, R_OK) == 0;
 }
 
