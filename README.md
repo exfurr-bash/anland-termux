@@ -27,14 +27,14 @@ Use [Anland](https://github.com/SuperTurtleDev/anland/tree/legacy) in Termux, in
 ### Processor support
 
 * Most mainstream Qualcomm Snapdragon processors should be able to run Anland: Termux with the Freedreno and Turnip drivers.
-* Samsung Exynos processors with Xclipse GPUs can use the RADV Xclipse Vulkan driver through Mesa Zink in both Termux native and PRoot/Chroot/LXC containers. Install the Xclipse driver as described in the User Guide. The Xclipse path has been tested on an Xclipse 530 (Galaxy A55).
+* Samsung Exynos processors with Xclipse GPUs can use the RADV Xclipse Vulkan driver through Mesa Zink in both Termux native and PRoot/Chroot/LXC containers. Install the Xclipse driver as described in the User Guide. A native surfaceless EGL test on the Galaxy A55 (Xclipse 530) reported Zink over RADV TITAN.
 * Other processors, such as MediaTek Dimensity and Google Tensor, can currently use only software rendering (LLVMpipe) and may not be able to enter the Wayland desktop. So far, only the Google Tensor G1 has been tested by me; it can successfully enter the desktop in PRoot or Chroot containers. For other processors, you can also follow the instructions in the User Guide to have a try.
   **It would be helpful to share how this project works on your device in [Issues](https://github.com/lfdevs/anland-termux/issues).**
 
 ### Termux sources and variants
 
 * If Termux comes from the [official GitHub repository](https://github.com/termux/termux-app/releases), use `AnlandTermux-<version>.apk`. It uses `sharedUserId` and runs as part of Termux, so Android always treats them as the same app without reducing performance.
-* If Termux comes from [F-Droid](https://f-droid.org/packages/com.termux/) or a variant such as ZeroTermux, use `AnlandTermux-<version>-compatible.apk` instead. It does not use `sharedUserId`; a Termux-side `anland-compatible` bridge holds the daemon socket and transfers its fd through Binder. See the [user guide](docs/user-guide.md) for details.
+* If Termux comes from [F-Droid](https://f-droid.org/packages/com.termux/) or a variant such as ZeroTermux, use `AnlandTermux-<version>-compatible.apk` instead. It does not use `sharedUserId`; the daemon’s Binder bridge holds the daemon socket and transfers its fd through Binder. See the [user guide](docs/user-guide.md) for details.
 
 ## User Guide
 

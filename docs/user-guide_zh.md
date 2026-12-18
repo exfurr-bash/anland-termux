@@ -4,7 +4,7 @@
 
 ---
 
-本文将逐步介绍 [Anland: Termux](https://github.com/lfdevs/anland-termux) 的下载、安装和使用方法。
+本文将逐步介绍 [Anland: Termux](https://github.com/exfurr-bash/anland-termux) 的下载、安装和使用方法。
 
 ## 前提
 
@@ -24,41 +24,41 @@ echo $TERMUX_APP__APK_RELEASE
 
 ## 下载
 
-在[最新的 Release 说明](https://github.com/lfdevs/anland-termux/releases/latest) 中，我们重点关注“文件列表”一节。以下是一个示例：
+请从 [Xclipse 预览版](https://github.com/exfurr-bash/anland-termux/releases/tag/5.13.4.1-xclipse.1) 下载与运行环境对应的文件。
 
 | Item | Filename |
 | :---: | --- |
-| Android Display App (Standard) | `AnlandTermux-5.13.3.apk` |
-| Android Display App (Compatible) | `AnlandTermux-5.13.3-compatible.apk` |
-| Termux Daemon | `anland_5.13.3_aarch64.deb` |
+| Android Display App (Standard) | `AnlandTermux-5.13.4.1.apk` |
+| Android Display App (Compatible) | `AnlandTermux-5.13.4.1-compatible.apk` |
+| Termux Daemon | `anland_5.13.4.1+xclipse2_aarch64.deb` |
 
 | | XWayland | KWin | Weston | Mutter |
 | :---: | --- | --- | --- | --- |
-| Termux Native | `xwayland_24.1.12-2_aarch64.deb` | `kwin-anland_6.7.4_aarch64.deb` | `weston_14.0.2-3_aarch64.deb` | `mutter_gnome_49.3_aarch64.zip` |
-| Ubuntu 26.04 | `xwayland_24.1.10-91_arm64.deb` | `kwin_anland-5.13-4_6.6.4-0ubuntu95.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
-| Debian 13 | `xwayland_24.1.6-91_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-95.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
+| Termux Native | `xwayland_24.1.15+anland1_aarch64.deb` | `kwin_6.7.5+anland1_aarch64.deb` | `weston_16.0.2+anland1_aarch64.deb` | `termux-mutter-aarch64.zip` |
+| Ubuntu 26.04 | `xwayland_24.1.10-92_arm64.deb` | `kwin_anland-5.13-4_6.6.6-0ubuntu91.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
+| Debian 13 | `xwayland_24.1.6-92_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-96.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
 
 “Android Display App”和“Termux Daemon”是必需的。请先按上表选择显示 APK，再根据实际运行环境选择“XWayland”、“KWin”、“Weston”和“Mutter”的版本。
 
 <details>
 <summary>示例</summary>
 
-例如，在 Debian 13 的 PRoot 容器中使用 F-Droid Termux 运行 Anland: Termux 和 KDE Plasma，需要下载 `AnlandTermux-5.13.3-compatible.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.6-91_arm64.deb` 和 `kwin_anland-5.13-debian-4_6.3.6-95.zip` 四个文件。
+例如，在 Debian 13 的 PRoot 容器中使用 F-Droid Termux 运行 Anland: Termux 和 KDE Plasma，需要下载 `AnlandTermux-5.13.4.1-compatible.apk`、`anland_5.13.4.1+xclipse2_aarch64.deb`、`xwayland_24.1.6-92_arm64.deb` 和 `kwin_anland-5.13-debian-4_6.3.6-96.zip` 四个文件。
 
-又如，在 Ubuntu 26.04 的 Chroot 容器中使用 GitHub Termux 运行 Anland: Termux 和 Weston，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.10-91_arm64.deb` 和 `weston_anland-5.13-ubuntu-14.0.2-92.zip` 四个文件。
+又如，在 Ubuntu 26.04 的 Chroot 容器中使用 GitHub Termux 运行 Anland: Termux 和 Weston，需要下载 `AnlandTermux-5.13.4.1.apk`、`anland_5.13.4.1+xclipse2_aarch64.deb`、`xwayland_24.1.10-92_arm64.deb` 和 `weston_anland-5.13-ubuntu-14.0.2-92.zip` 四个文件。
 
-再如，在 Termux 原生环境使用 GitHub Termux 运行 Anland: Termux 和 GNOME，需要下载 `AnlandTermux-5.13.3.apk`、`anland_5.13.3_aarch64.deb`、`xwayland_24.1.12-2_aarch64.deb` 和 `mutter_gnome_49.3_aarch64.zip` 四个文件。
+再如，在 Termux 原生环境使用 GitHub Termux 运行 Anland: Termux 和 GNOME，需要下载 `AnlandTermux-5.13.4.1.apk`、`anland_5.13.4.1+xclipse2_aarch64.deb`、`xwayland_24.1.15+anland1_aarch64.deb` 和 `termux-mutter-aarch64.zip` 四个文件。
 
 </details>
 
 ## 安装
 
-1. 在 Android 安装显示应用：GitHub Termux 使用 `AnlandTermux-5.13.3.apk`，F-Droid Termux 使用 `AnlandTermux-5.13.3-compatible.apk`。安装完成后，可以**长按应用图标**，进入设置界面，按照你的偏好调整各项设置。
+1. 在 Android 安装显示应用：GitHub Termux 使用 `AnlandTermux-5.13.4.1.apk`，F-Droid Termux 使用 `AnlandTermux-5.13.4.1-compatible.apk`。安装完成后，可以**长按应用图标**，进入设置界面，按照你的偏好调整各项设置。
 
-2. 在 Termux 安装守护程序，如 `anland_5.13.3_aarch64.deb`。
+2. 在 Termux 安装守护程序，如 `anland_5.13.4.1+xclipse2_aarch64.deb`。
 
    ```sh
-   pkg reinstall ./anland_5.13.3_aarch64.deb
+   pkg reinstall ./anland_5.13.4.1+xclipse2_aarch64.deb
    ```
 
 > [!TIP]
@@ -72,17 +72,17 @@ echo $TERMUX_APP__APK_RELEASE
 > pkg install proot-distro
 > proot-distro clear-cache # 清除缓存以保证拉取最新镜像
 > # 使用 Debian 13 的 KDE Plasma：
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-plasma --name debian-anland
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-plasma --name ubuntu-anland
 > # 使用 Debian 13 的 Weston：
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-weston --name debian-anland-weston
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-weston --name debian-anland-weston
 > # 使用 Ubuntu 26.04 的 Weston：
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-weston --name ubuntu-anland-weston
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-weston --name ubuntu-anland-weston
 > # 使用 Debian 13 的 GNOME：
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-gnome --name debian-anland-gnome
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-gnome --name debian-anland-gnome
 > # 使用 Ubuntu 26.04 的 GNOME：
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-gnome --name ubuntu-anland-gnome
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-gnome --name ubuntu-anland-gnome
 > ```
 >
 > 使用方法如下。它将会启动 KDE Plasma、Weston 或 GNOME，然后请切换到 Android 的“Anland Termux”应用。命令中的环境变量 `ANLAND_WESTON_SCALE` 为 Weston 的缩放倍数，请根据实际需要设置为整数。
@@ -90,8 +90,7 @@ echo $TERMUX_APP__APK_RELEASE
 > ```sh
 > # 启动守护程序：
 > killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-> # Compatible APK 需要额外运行 Binder 桥：
-> pkill -f anland-compatible; anland-compatible < /dev/null &
+> # 此版本守护程序会自动启动 Binder 桥。
 > # 使用 Debian 13 的 KDE Plasma：
 > proot-distro login debian-anland --shared-tmp -- bash -c "startplasma-anland"
 > # 使用 Ubuntu 26.04 的 KDE Plasma：
@@ -116,14 +115,14 @@ echo $TERMUX_APP__APK_RELEASE
    比如，在 Termux Native 中安装 XWayland 和 KWin：
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb ./kwin-anland_6.7.4_aarch64.deb
+   pkg reinstall ./xwayland_24.1.15+anland1_aarch64.deb ./kwin_6.7.5+anland1_aarch64.deb
    ```
 
    又如，在 Termux Native 中安装 XWayland 和 Mutter：
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb
-   unzip mutter_gnome_49.3_aarch64.zip -d gnome-debs-install/
+   pkg reinstall ./xwayland_24.1.15+anland1_aarch64.deb
+   unzip termux-mutter-aarch64.zip -d gnome-debs-install/
    pkg reinstall ./gnome-debs-install/*.deb
    rm -rf gnome-debs-install/
    ```
@@ -131,8 +130,8 @@ echo $TERMUX_APP__APK_RELEASE
    又如，在 Debian 13 容器中安装 XWayland 和 KWin：
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
-   unzip kwin_anland-5.13-debian-4_6.3.6-95.zip -d kwin-debs-install/
+   sudo apt reinstall ./xwayland_24.1.6-92_arm64.deb
+   unzip kwin_anland-5.13-debian-4_6.3.6-96.zip -d kwin-debs-install/
    sudo apt reinstall ./kwin-debs-install/*.deb
    rm -rf kwin-debs-install/
    ```
@@ -140,7 +139,7 @@ echo $TERMUX_APP__APK_RELEASE
    再如，在 Ubuntu 26.04 容器中安装 XWayland 和 Weston：
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.10-91_arm64.deb
+   sudo apt reinstall ./xwayland_24.1.10-92_arm64.deb
    unzip weston_anland-5.13-ubuntu-14.0.2-92.zip -d weston-debs-install/
    sudo apt reinstall ./weston-debs-install/*.deb
    rm -rf weston-debs-install/
@@ -167,15 +166,16 @@ echo $TERMUX_APP__APK_RELEASE
    <details>
    <summary>三星 Xclipse（Zink + RADV）</summary>
 
-   一键脚本会在 Mesa Zink 之上使用修改版 RADV Xclipse Vulkan 驱动。Zink 需要可用的 Mesa EGL/GLES 运行环境，RADV 需要可读的渲染节点，例如 `sgpu` 驱动提供的 `/dev/dri/renderD128`。
+   一键脚本会通过修改版 RADV Xclipse Vulkan 驱动运行 Mesa Zink。Zink 需要可用的 Mesa EGL/GLES 运行环境，RADV 需要可读的渲染节点，例如 `sgpu` 驱动提供的 `/dev/dri/renderD128`。
 
    **Termux Native**
 
    请先安装提供 Zink 的 Mesa 和 Vulkan 加载器，再安装 `mesa-vulkan-icd-radeon` 软件包。该软件包由 Xclipse 分支的 `termux-packages` 构建；请从 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304> 下载 `debs-aarch64-*.tar` 构建产物，解压后安装其中的 `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`：
 
    ```sh
-   pkg install mesa vulkan-loader
-   pkg install ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
+   pkg install mesa vulkan-loader vulkan-tools
+   echo "a7bd6642565c935d5f139aa509579bc656ce64ab56d39df2a73279c2d0557938  mesa-vulkan-icd-radeon_27.0.0_aarch64.deb" | sha256sum -c - &&
+       pkg reinstall ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
    ```
 
    可使用以下命令确认驱动已被识别：
@@ -193,10 +193,11 @@ echo $TERMUX_APP__APK_RELEASE
    如需在 Debian/Ubuntu 容器中手动安装，请安装 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库，从 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 下载 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`，解压后以 root 身份运行其中的 `install.sh`：
 
    ```sh
-   sudo apt install libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
+   sudo apt install unzip vulkan-tools libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
        libxcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-shm0 \
        libxcb-sync1 libxcb-xfixes0 libxshmfence1
-   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse
+   echo "457b19ef3d26a7a8593b798697df6acec7fbaff5039cd6aff9f91c4801f8fef7  radv-xclipse-glibc-27.0.0-devel-1fb017b.zip" | sha256sum -c - &&
+   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse &&
    sudo sh /tmp/radv-xclipse/radv-xclipse-glibc-27.0.0-devel-1fb017b/install.sh
    ```
 
@@ -221,7 +222,7 @@ echo $TERMUX_APP__APK_RELEASE
    比如在 Termux Native 中：
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
+   apt-mark hold xwayland kwin weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
    ```
 
    又如在 Debian 13 或 Ubuntu 26.04 容器中：
@@ -239,7 +240,7 @@ echo $TERMUX_APP__APK_RELEASE
 > 添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
 >
 > ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
+> Package: xwayland kwin weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
 > Pin: release *
 > Pin-Priority: -1
 > ```
@@ -266,8 +267,7 @@ echo $TERMUX_APP__APK_RELEASE
 
    ```sh
    killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-   # Compatible APK 需要额外运行 Binder 桥：
-   pkill -f anland-compatible; anland-compatible < /dev/null &
+   # 此版本守护程序会自动启动 Binder 桥。
    ```
 
 2. 如果实际运行环境是 Linux 容器的话，需要将 Termux 的 `$TMPDIR/anland` 目录绑定挂载到容器内部的 `/tmp/anland`。
@@ -286,7 +286,7 @@ echo $TERMUX_APP__APK_RELEASE
    KDE Plasma：[startplasma-anland.sh](../scripts/startplasma-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startplasma-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startplasma-anland.sh
    chmod +x ./startplasma-anland.sh
    ./startplasma-anland.sh
    ```
@@ -294,7 +294,7 @@ echo $TERMUX_APP__APK_RELEASE
    Weston：[startweston-anland.sh](../scripts/startweston-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startweston-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startweston-anland.sh
    chmod +x ./startweston-anland.sh
    ./startweston-anland.sh
    ```
@@ -302,7 +302,7 @@ echo $TERMUX_APP__APK_RELEASE
    GNOME：[startgnome-anland.sh](../scripts/startgnome-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startgnome-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startgnome-anland.sh
    chmod +x ./startgnome-anland.sh
    ./startgnome-anland.sh
    ```

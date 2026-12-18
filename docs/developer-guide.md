@@ -369,7 +369,7 @@ Samsung Xclipse GPUs use Mesa Zink on top of the patched RADV Vulkan driver. Thi
 
 ## GitHub Actions
 
-The repository provides eight workflows in [`.github/workflows/`](../.github/workflows/). Packages and container images target ARM64. The packages, APKs, checksums, and container images produced by the workflows are for releases and subsequent integration verification; they do not replace runtime tests of display, input, audio, and other behavior on a physical Android device.
+The repository provides nine workflows in [`.github/workflows/`](../.github/workflows/). Packages and container images target ARM64. The packages, APKs, checksums, and container images produced by the workflows are for releases and subsequent integration verification; they do not replace runtime tests of display, input, audio, and other behavior on a physical Android device.
 
 > [!NOTE]
 > The `tag` used by package-build workflows (referred to below as TAG) is passed directly to `git clone -b`. Workflows do not verify whether a TAG belongs to the selected distribution, nor do they automatically replace the default TAG in the input field when the distribution changes.
@@ -390,12 +390,12 @@ Builds the Android APK, computes a SHA-256 checksum, and saves the APK and `sha2
 
 Triggers:
 
-- Pull requests: runs automatically when the target branch is `termux` and `app/**` changes, building the GitHub-provided PR merge ref.
+- Pull requests: runs automatically when the target branch is `main` and the app, daemon recipe, Termux bridge, build tools or APK workflow changes, building the GitHub-provided PR merge ref.
 - Manual: run with `workflow_dispatch`.
 
 Manual input:
 
-- `ref`: required Git reference to build; may be a branch, TAG, or commit. The default is `termux`.
+- `ref`: required Git reference to build; may be a branch, TAG, or commit. The default is `main`.
 
 The build environment is fixed to JDK 21, Gradle 9.7.1, and Android NDK 29.0.14206865, and invokes both `tools/build-app.sh` and `tools/build-compatible-app.sh`. Pull-request builds add `-debug-<short SHA>` before the compatible suffix, for example `AnlandTermux-5.13.2-debug-70d1b85-compatible.apk`.
 
@@ -415,6 +415,12 @@ Manual input:
 - `ref`: required Git reference to build; defaults to `main`.
 
 Before building, the workflow resolves the selected source to a commit and overrides `TERMUX_PKG_SRCURL` in the checked-out recipe with that commit's GitHub archive URL. The artifact confirms package build output; install and daemon runtime behavior still require separate validation.
+
+### Build Termux desktop packages
+
+[This manual workflow](../.github/workflows/build-termux-desktops.yml) builds aarch64 packages for XWayland, KWin, LayerShellQt, Weston and Mutter with GNOME Shell. Each job checks out a pinned commit of `lfdevs/termux-packages` and uploads its packages and `sha256sums.txt`. The native RADV package is installed separately.
+
+Run `bash tests/xclipse.sh` to check driver selection for all three launchers. A container ICD or library under `/usr` makes the launchers ignore inherited `TERMUX_VERSION` and `PREFIX` for both session setup and driver selection.
 
 ### Build Docker Images
 

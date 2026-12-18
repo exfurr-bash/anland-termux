@@ -189,11 +189,18 @@ process_matches_anland_socket() {
 
     [[ -r $proc_dir/comm && -r $proc_dir/cmdline ]] || return 1
     read -r process_comm < "$proc_dir/comm" || return 1
-    [[ $process_comm == anland ]] || return 1
+    [[ $process_comm == anland || $process_comm == linker64 ]] || return 1
 
     while IFS= read -r -d '' entry; do
         process_args+=("$entry")
     done < "$proc_dir/cmdline"
+
+    # Termux exec can leave linker64 in comm and insert the binary path
+    # between argv[0] and the daemon arguments. Match only our own binary.
+    if [[ $process_comm == linker64 ]]; then
+        [[ -n ${PREFIX:-} && ${process_args[1]:-} == "${PREFIX%/}/bin/anland" ]] || return 1
+        process_args=("${process_args[@]:1}")
+    fi
 
     while [[ ${process_args[1]:-} == --daemon-only ]]; do
         process_args=("${process_args[0]}" "${process_args[@]:2}")

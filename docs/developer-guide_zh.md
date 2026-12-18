@@ -367,7 +367,7 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 ## GitHub Actions
 
-仓库在 [`.github/workflows/`](../.github/workflows/) 中提供 8 条工作流。软件包和容器镜像均面向 ARM64；工作流生成的软件包、APK、校验和或容器镜像用于发布和后续集成验证，不能替代 Android 实机上的显示、输入、音频等运行时测试。
+仓库在 [`.github/workflows/`](../.github/workflows/) 中提供 9 条工作流。软件包和容器镜像均面向 ARM64；工作流生成的软件包、APK、校验和或容器镜像用于发布和后续集成验证，不能替代 Android 实机上的显示、输入、音频等运行时测试。
 
 > [!NOTE]
 > 软件包构建工作流的 `tag`（下文写作 TAG）会直接传给 `git clone -b`，工作流不会自动检查该 TAG 是否属于所选发行版，也不会在切换发行版时自动替换输入框中的默认 TAG。
@@ -388,12 +388,12 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 触发方式：
 
-- Pull request：当目标分支为 `termux` 且 APK、Termux bridge、构建脚本或工作流发生变化时自动运行，构建 GitHub 提供的 PR 合并引用。
+- Pull request：当目标分支为 `main` 且 APK、Termux bridge、构建脚本或工作流发生变化时自动运行，构建 GitHub 提供的 PR 合并引用。
 - 手动触发：通过 `workflow_dispatch` 运行。
 
 手动输入：
 
-- `ref`：必填，要构建的 Git 引用，可以是分支、TAG 或 commit；默认值为 `termux`。
+- `ref`：必填，要构建的 Git 引用，可以是分支、TAG 或 commit；默认值为 `main`。
 
 构建环境固定使用 JDK 21、Gradle 9.7.1 和 Android NDK 29.0.14206865，并同时调用 `tools/build-app.sh` 与 `tools/build-compatible-app.sh`。Pull request 构建会在 compatible 后缀之前加入 `-debug-<短 SHA>`，例如 `AnlandTermux-5.13.2-debug-70d1b85-compatible.apk`。
 
@@ -413,6 +413,12 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 - `ref`：必填，要构建的 Git 引用；默认值为 `main`。
 
 构建前，工作流会将所选源码解析为 commit，并在检出的配方副本中把 `TERMUX_PKG_SRCURL` 改为该 commit 对应的 GitHub 源码归档地址。生成的软件包产物用于确认构建结果；安装和守护进程运行行为仍需单独验证。
+
+### Build Termux desktop packages
+
+[手动触发此工作流](../.github/workflows/build-termux-desktops.yml) 可构建 XWayland、KWin、LayerShellQt、Weston、Mutter 和 GNOME Shell 的 aarch64 软件包。每个任务检出 `lfdevs/termux-packages` 的指定提交，上传软件包和 `sha256sums.txt`。原生 RADV 软件包需单独安装。
+
+运行 `bash tests/xclipse.sh` 可验证三个脚本的驱动选择逻辑。如果在 `/usr` 下检测到容器版 Xclipse ICD 或驱动库，脚本在启动会话与选择驱动时都会忽略继承的 `TERMUX_VERSION` 和 `PREFIX`。
 
 ### Build Docker Images
 

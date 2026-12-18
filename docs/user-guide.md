@@ -4,7 +4,7 @@
 
 ---
 
-This guide walks you through downloading, installing, and using [Anland: Termux](https://github.com/lfdevs/anland-termux).
+This guide walks you through downloading, installing, and using [Anland: Termux](https://github.com/exfurr-bash/anland-termux).
 
 ## Prerequisites
 
@@ -24,41 +24,41 @@ echo $TERMUX_APP__APK_RELEASE
 
 ## Download
 
-In the [latest release notes](https://github.com/lfdevs/anland-termux/releases/latest), focus on the “File List” section. For example:
+Download the files for your environment from the [Xclipse preview](https://github.com/exfurr-bash/anland-termux/releases/tag/5.13.4.1-xclipse.1).
 
 | Item | Filename |
 | :---: | --- |
-| Android Display App (Standard) | `AnlandTermux-5.13.3.apk` |
-| Android Display App (Compatible) | `AnlandTermux-5.13.3-compatible.apk` |
-| Termux Daemon | `anland_5.13.3_aarch64.deb` |
+| Android Display App (Standard) | `AnlandTermux-5.13.4.1.apk` |
+| Android Display App (Compatible) | `AnlandTermux-5.13.4.1-compatible.apk` |
+| Termux Daemon | `anland_5.13.4.1+xclipse2_aarch64.deb` |
 
 | | XWayland | KWin | Weston | Mutter |
 | :---: | --- | --- | --- | --- |
-| Termux Native | `xwayland_24.1.12-2_aarch64.deb` | `kwin-anland_6.7.4_aarch64.deb` | `weston_14.0.2-3_aarch64.deb` | `mutter_gnome_49.3_aarch64.zip` |
-| Ubuntu 26.04 | `xwayland_24.1.10-91_arm64.deb` | `kwin_anland-5.13-4_6.6.4-0ubuntu95.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
-| Debian 13 | `xwayland_24.1.6-91_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-95.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
+| Termux Native | `xwayland_24.1.15+anland1_aarch64.deb` | `kwin_6.7.5+anland1_aarch64.deb` | `weston_16.0.2+anland1_aarch64.deb` | `termux-mutter-aarch64.zip` |
+| Ubuntu 26.04 | `xwayland_24.1.10-92_arm64.deb` | `kwin_anland-5.13-4_6.6.6-0ubuntu91.zip` | `weston_anland-5.13-ubuntu-14.0.2-92.zip` | `mutter_anland-5.13-50.1-0ubuntu91.zip` |
+| Debian 13 | `xwayland_24.1.6-92_arm64.deb` | `kwin_anland-5.13-debian-4_6.3.6-96.zip` | `weston_anland-5.13-debian-14.0.2-92.zip` | `mutter_anland-5.13-debian-48.7-91.zip` |
 
 The Android Display App and Termux Daemon are required. Choose the display APK according to the table above, then choose the XWayland, KWin, Weston, and Mutter versions that match your runtime environment.
 
 <details>
 <summary>Examples</summary>
 
-For example, to run Anland: Termux with KDE Plasma in a Debian 13 PRoot container using F-Droid Termux, download these four files: `AnlandTermux-5.13.3-compatible.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.6-91_arm64.deb`, and `kwin_anland-5.13-debian-4_6.3.6-95.zip`.
+For example, to run Anland: Termux with KDE Plasma in a Debian 13 PRoot container using F-Droid Termux, download these four files: `AnlandTermux-5.13.4.1-compatible.apk`, `anland_5.13.4.1+xclipse2_aarch64.deb`, `xwayland_24.1.6-92_arm64.deb`, and `kwin_anland-5.13-debian-4_6.3.6-96.zip`.
 
-Or, to run Anland: Termux with Weston in an Ubuntu 26.04 Chroot container using the GitHub Termux release, download these four files: `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.10-91_arm64.deb`, and `weston_anland-5.13-ubuntu-14.0.2-92.zip`.
+Or, to run Anland: Termux with Weston in an Ubuntu 26.04 Chroot container using the GitHub Termux release, download these four files: `AnlandTermux-5.13.4.1.apk`, `anland_5.13.4.1+xclipse2_aarch64.deb`, `xwayland_24.1.10-92_arm64.deb`, and `weston_anland-5.13-ubuntu-14.0.2-92.zip`.
 
-Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux release, download `AnlandTermux-5.13.3.apk`, `anland_5.13.3_aarch64.deb`, `xwayland_24.1.12-2_aarch64.deb`, and `mutter_gnome_49.3_aarch64.zip`.
+Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux release, download `AnlandTermux-5.13.4.1.apk`, `anland_5.13.4.1+xclipse2_aarch64.deb`, `xwayland_24.1.15+anland1_aarch64.deb`, and `termux-mutter-aarch64.zip`.
 
 </details>
 
 ## Installation
 
-1. Install the display app on Android: use `AnlandTermux-5.13.3.apk` with GitHub Termux, or `AnlandTermux-5.13.3-compatible.apk` with F-Droid Termux. After installation, **long-press the app icon** to open its settings interface and adjust the settings to your preferences.
+1. Install the display app on Android: use `AnlandTermux-5.13.4.1.apk` with GitHub Termux, or `AnlandTermux-5.13.4.1-compatible.apk` with F-Droid Termux. After installation, **long-press the app icon** to open its settings interface and adjust the settings to your preferences.
 
-2. Install the daemon in Termux, such as `anland_5.13.3_aarch64.deb`.
+2. Install the daemon in Termux, such as `anland_5.13.4.1+xclipse2_aarch64.deb`.
 
    ```sh
-   pkg reinstall ./anland_5.13.3_aarch64.deb
+   pkg reinstall ./anland_5.13.4.1+xclipse2_aarch64.deb
    ```
 
 > [!TIP]
@@ -72,17 +72,17 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > pkg install proot-distro
 > proot-distro clear-cache # Clear the cache to ensure the latest image is downloaded
 > # Debian 13 with KDE Plasma:
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-plasma --name debian-anland
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-plasma --name debian-anland
 > # Ubuntu 26.04 with KDE Plasma:
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-plasma --name ubuntu-anland
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-plasma --name ubuntu-anland
 > # Debian 13 with Weston:
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-weston --name debian-anland-weston
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-weston --name debian-anland-weston
 > # Ubuntu 26.04 with Weston:
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-weston --name ubuntu-anland-weston
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-weston --name ubuntu-anland-weston
 > # Debian 13 with GNOME:
-> proot-distro install ghcr.io/lfdevs/debian:trixie-anland-gnome --name debian-anland-gnome
+> proot-distro install ghcr.io/exfurr-bash/debian:trixie-anland-gnome --name debian-anland-gnome
 > # Ubuntu 26.04 with GNOME:
-> proot-distro install ghcr.io/lfdevs/ubuntu:resolute-anland-gnome --name ubuntu-anland-gnome
+> proot-distro install ghcr.io/exfurr-bash/ubuntu:resolute-anland-gnome --name ubuntu-anland-gnome
 > ```
 >
 > To use it, run the following commands. This starts KDE Plasma, Weston, or GNOME. Then switch to the “Anland Termux” app on Android. The `ANLAND_WESTON_SCALE` environment variable in the commands sets Weston’s scaling factor; set it to an integer that suits your needs.
@@ -90,8 +90,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > ```sh
 > # Start the daemon:
 > killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-> # The compatible APK also requires the Binder bridge:
-> pkill -f anland-compatible; anland-compatible < /dev/null &
+> # This daemon starts the compatible Binder bridge automatically.
 > # Debian 13 with KDE Plasma:
 > proot-distro login debian-anland --shared-tmp -- bash -c "startplasma-anland"
 > # Ubuntu 26.04 with KDE Plasma:
@@ -116,14 +115,14 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    For example, to install XWayland and KWin in Termux Native:
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb ./kwin-anland_6.7.4_aarch64.deb
+   pkg reinstall ./xwayland_24.1.15+anland1_aarch64.deb ./kwin_6.7.5+anland1_aarch64.deb
    ```
 
    Or, to install XWayland and Mutter in Termux Native:
 
    ```sh
-   pkg reinstall ./xwayland_24.1.12-2_aarch64.deb
-   unzip mutter_gnome_49.3_aarch64.zip -d gnome-debs-install/
+   pkg reinstall ./xwayland_24.1.15+anland1_aarch64.deb
+   unzip termux-mutter-aarch64.zip -d gnome-debs-install/
    pkg reinstall ./gnome-debs-install/*.deb
    rm -rf gnome-debs-install/
    ```
@@ -131,8 +130,8 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    Or, to install XWayland and KWin in a Debian 13 container:
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
-   unzip kwin_anland-5.13-debian-4_6.3.6-95.zip -d kwin-debs-install/
+   sudo apt reinstall ./xwayland_24.1.6-92_arm64.deb
+   unzip kwin_anland-5.13-debian-4_6.3.6-96.zip -d kwin-debs-install/
    sudo apt reinstall ./kwin-debs-install/*.deb
    rm -rf kwin-debs-install/
    ```
@@ -140,7 +139,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    Or, to install XWayland and Weston in an Ubuntu 26.04 container:
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.10-91_arm64.deb
+   sudo apt reinstall ./xwayland_24.1.10-92_arm64.deb
    unzip weston_anland-5.13-ubuntu-14.0.2-92.zip -d weston-debs-install/
    sudo apt reinstall ./weston-debs-install/*.deb
    rm -rf weston-debs-install/
@@ -149,7 +148,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    Or, to install XWayland and Mutter in a Debian 13 container:
 
    ```sh
-   sudo apt reinstall ./xwayland_24.1.6-91_arm64.deb
+   sudo apt reinstall ./xwayland_24.1.6-92_arm64.deb
    unzip mutter_anland-5.13-debian-48.7-91.zip -d mutter-debs-install/
    sudo apt reinstall ./mutter-debs-install/*.deb
    rm -rf mutter-debs-install/
@@ -174,7 +173,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    </details>
 
    <details>
-   <summary>Samsung Xclipse (RADV over Zink)</summary>
+   <summary>Samsung Xclipse (Zink over RADV)</summary>
 
    The helper scripts use Mesa Zink on top of the patched RADV Xclipse Vulkan driver. Zink requires a working Mesa EGL/GLES stack, and RADV requires a readable render node such as `/dev/dri/renderD128` on the `sgpu` driver.
 
@@ -183,8 +182,9 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    Install Mesa (which provides Zink) and the Vulkan loader, then install the `mesa-vulkan-icd-radeon` package. The package is built from the Xclipse `termux-packages` branch; download the `debs-aarch64-*.tar` artifact from <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>, extract it, and install `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`:
 
    ```sh
-   pkg install mesa vulkan-loader
-   pkg install ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
+   pkg install mesa vulkan-loader vulkan-tools
+   echo "a7bd6642565c935d5f139aa509579bc656ce64ab56d39df2a73279c2d0557938  mesa-vulkan-icd-radeon_27.0.0_aarch64.deb" | sha256sum -c - &&
+       pkg reinstall ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
    ```
 
    Verify that the driver is detected:
@@ -202,10 +202,11 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    To install it manually in a Debian/Ubuntu container, install the X11/xcb, Wayland, Vulkan loader, and C++ runtime libraries, download `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip` from <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5>, extract it, and run its `install.sh` as root:
 
    ```sh
-   sudo apt install libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
+   sudo apt install unzip vulkan-tools libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
        libxcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-shm0 \
        libxcb-sync1 libxcb-xfixes0 libxshmfence1
-   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse
+   echo "457b19ef3d26a7a8593b798697df6acec7fbaff5039cd6aff9f91c4801f8fef7  radv-xclipse-glibc-27.0.0-devel-1fb017b.zip" | sha256sum -c - &&
+   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse &&
    sudo sh /tmp/radv-xclipse/radv-xclipse-glibc-27.0.0-devel-1fb017b/install.sh
    ```
 
@@ -230,7 +231,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    For example, in Termux Native:
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
+   apt-mark hold xwayland kwin weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
    ```
 
    Or in Debian 13 or Ubuntu 26.04 containers:
@@ -248,7 +249,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > Create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
 >
 > ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
+> Package: xwayland kwin weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
 > Pin: release *
 > Pin-Priority: -1
 > ```
@@ -275,8 +276,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 
    ```sh
    killall anland > /dev/null 2>&1; anland > /dev/null 2>&1 &
-   # The compatible APK also requires the Binder bridge:
-   pkill -f anland-compatible; anland-compatible < /dev/null &
+   # This daemon starts the compatible Binder bridge automatically.
    ```
 
 2. If your runtime environment is a Linux container, bind-mount Termux’s `$TMPDIR/anland` directory to `/tmp/anland` inside the container.
@@ -295,7 +295,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    KDE Plasma: [startplasma-anland.sh](../scripts/startplasma-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startplasma-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startplasma-anland.sh
    chmod +x ./startplasma-anland.sh
    ./startplasma-anland.sh
    ```
@@ -303,7 +303,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    Weston: [startweston-anland.sh](../scripts/startweston-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startweston-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startweston-anland.sh
    chmod +x ./startweston-anland.sh
    ./startweston-anland.sh
    ```
@@ -311,7 +311,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
    GNOME: [startgnome-anland.sh](../scripts/startgnome-anland.sh)
 
    ```sh
-   curl -LO https://github.com/lfdevs/anland-termux/raw/refs/heads/main/scripts/startgnome-anland.sh
+   curl -LO https://github.com/exfurr-bash/anland-termux/raw/refs/heads/main/scripts/startgnome-anland.sh
    chmod +x ./startgnome-anland.sh
    ./startgnome-anland.sh
    ```
