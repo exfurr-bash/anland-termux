@@ -58,11 +58,14 @@ RUN set -eux; \
     curl --fail --location --show-error --output /tmp/mesa.tar.gz "${MESA_URL}"; \
     tar -zxvf /tmp/mesa.tar.gz -C /; \
     curl --fail --location --show-error --output /tmp/xclipse.zip "${XCLIPSE_URL}"; \
+    echo "457b19ef3d26a7a8593b798697df6acec7fbaff5039cd6aff9f91c4801f8fef7  /tmp/xclipse.zip" | sha256sum -c -; \
     mkdir -p /tmp/xclipse-install; \
     unzip -q /tmp/xclipse.zip -d /tmp/xclipse-install; \
     xclipse_install="$(find /tmp/xclipse-install -type f -name install.sh -print -quit)"; \
     test -n "$xclipse_install"; \
     sh "$xclipse_install"; \
+    test -s /usr/lib/xclipse/libvulkan_radeon.so; \
+    test -s /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json; \
     printf '%s\n' \
         'Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-*' \
         'Pin: release *' \

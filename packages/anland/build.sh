@@ -2,8 +2,8 @@ TERMUX_PKG_HOMEPAGE=https://github.com/lfdevs/anland-termux
 TERMUX_PKG_DESCRIPTION="Anland display daemon for Termux"
 TERMUX_PKG_LICENSE="GPL-3.0"
 TERMUX_PKG_MAINTAINER="@lfdevs"
-TERMUX_PKG_VERSION="99.99.9"
-TERMUX_PKG_SRCURL=https://github.com/lfdevs/anland-termux/archive/refs/heads/main.tar.gz
+TERMUX_PKG_VERSION="5.13.4.1+xclipse1"
+TERMUX_PKG_SRCURL=https://github.com/exfurr-bash/anland-termux/archive/refs/heads/main.tar.gz
 TERMUX_PKG_SHA256=SKIP_CHECKSUM
 TERMUX_PKG_AUTO_UPDATE=false
 

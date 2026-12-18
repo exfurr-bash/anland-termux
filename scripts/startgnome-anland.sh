@@ -28,12 +28,16 @@ if [[ -r /dev/kgsl-3d0 ]]; then
     ANLAND_HAVE_KGSL=1
 fi
 
+# A container can inherit Termux variables. Keep session setup and ICD
+# selection in the same runtime, including GNOME's D-Bus child processes.
+if [[ -e /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json || -e /usr/lib/xclipse/libvulkan_radeon.so ]]; then
+    unset TERMUX_VERSION PREFIX
+fi
+
 find_xclipse_icd() {
     local prefix=${PREFIX:-}
     local icd library
 
-    # Prefer the glibc container driver; inside a PRoot/Chroot/LXC container
-    # the Termux prefix and TERMUX_VERSION may still be present.
     if [[ -r /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json ]] &&
         [[ -r /usr/lib/xclipse/libvulkan_radeon.so ]]; then
         printf '%s\n' /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
