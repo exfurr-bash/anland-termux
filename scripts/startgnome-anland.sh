@@ -991,6 +991,15 @@ prepare_gnome_session_definition() {
         )
     fi
 
+    # Android may expose rfkill in sysfs while denying the device node.
+    # In this case gsd-rfkill aborts at startup and repeatedly respawns.
+    if [[ ! -r /dev/rfkill ]]; then
+        masked_settings_daemons+=(org.gnome.SettingsDaemon.Rfkill)
+        session_filters+=(
+            -e '/^RequiredComponents=/s/org\.gnome\.SettingsDaemon\.Rfkill;//g'
+        )
+    fi
+
     mkdir -p \
         "$runtime_data_dir/gnome-session/sessions" \
         "$runtime_config_dir/autostart"
