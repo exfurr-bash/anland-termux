@@ -18,7 +18,7 @@
 - `termux/anland/AnlandBridge.java`：Termux 软件包内的 bridge 入口。它检测已安装的 APK，并在需要时启动 `CompatibleBridge`。
 - `packages/anland/`：Termux Packages 配方草稿，用于将守护程序构建为 Termux 软件包。
 - `scripts/`：Termux 原生环境及 PRoot、Chroot、LXC 容器中的 KDE Plasma、GNOME 和 Weston 一键启动脚本。
-- `images/`：Debian 13 和 Ubuntu 26.04 的 ARM64 PRoot 容器镜像定义；`images/packages.json` 记录 KWin、Mutter、Weston、XWayland 和 Mesa 构建产物的下载地址。
+- `images/`：Debian 13 和 Ubuntu 26.04 的 ARM64 PRoot 容器镜像定义；`images/packages.json` 记录 KWin、Mutter、Weston、XWayland、Mesa 以及 glibc RADV Xclipse 驱动构建产物的下载地址。
 - `tools/`：Android 应用和 Termux 守护程序的本地构建入口。
 - `.github/workflows/`：APK、Debian 软件包及容器镜像的 GitHub Actions 工作流。
 - `docs/`：中英文用户文档和开发者文档；中文文件使用 `_zh.md` 后缀。
@@ -56,6 +56,14 @@ APK 内保留 `CompatibleBridge.main()` 和对应的 R8 keep 规则，供旧版 
 
 ### 一键启动脚本
 
+三个一键启动脚本都会在启动时选择图形路径，并在清除继承的驱动选择变量后配置会话环境：
+
+- **Freedreno / Turnip（KGSL）：** 当 `/dev/kgsl-3d0` 可读时使用。脚本会设置 `MESA_LOADER_DRIVER_OVERRIDE=kgsl`、`TURNIP_KMD=kgsl`、`GALLIUM_DRIVER=freedreno`、`FD_FORCE_KGSL=1` 和 `XWAYLAND_FORCE_KGSL_SURFACELESS=1`。
+- **三星 Xclipse：** 当 `/dev/kgsl-3d0` 不可读，Xclipse RADV ICD 及其 `libvulkan_radeon.so` 可读，并且存在可读的 `/dev/dri/renderD*` 节点时使用。ICD 查找会优先选择 glibc 容器驱动（`/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json` 与 `/usr/lib/xclipse/libvulkan_radeon.so`），并在设置了 `TERMUX_VERSION` 和 `PREFIX` 时回退到 Termux 原生驱动（`$PREFIX/share/vulkan/icd.d/radeon_icd.json` 与 `$PREFIX/lib/libvulkan_radeon.so`）。脚本会设置 `MESA_LOADER_DRIVER_OVERRIDE=zink`、`GALLIUM_DRIVER=zink`，将 `VK_DRIVER_FILES` 指向检测到的 ICD，并把检测到的渲染节点通过 `ANLAND_DRM_DEVICE` 传给 KWin。渲染节点检测会扫描可读的 `/dev/dri/renderD*` 节点，优先选择 `/sys/class/drm/<节点>/device/uevent` 中含 `DRIVER=sgpu`（或驱动符号链接解析为 `sgpu`）的节点，否则回退到 `/dev/dri/renderD128`，再回退到第一个可读节点。
+- **Surfaceless 回退：** 在运行任意一键脚本前设置 `ANLAND_XCLIPSE_SURFACELESS=1`，可以保留 Zink 与 RADV Xclipse ICD，但不向 KWin 传递 DRM 设备，而是设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`。该方案主要在常规 Xclipse 设备路径无法初始化 KWin 时使用；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
+
+公共环境设置会清除继承的 `ANLAND_DRM_DEVICE`、`ANLAND_NO_DRM_DEVICE`、`EGL_PLATFORM`、`MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`FD_FORCE_KGSL`、`XWAYLAND_FORCE_KGSL_SURFACELESS`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 和 `VK_ADD_DRIVER_FILES`。`ANLAND_XCLIPSE_SURFACELESS` 会被有意保留，使其在上述重置后仍然生效。
+
 #### KDE Plasma
 
 脚本：`scripts/startplasma-anland.sh`
@@ -63,6 +71,7 @@ APK 内保留 `CompatibleBridge.main()` 和对应的 R8 keep 规则，供旧版 
 - `ANLAND_PLASMA_DEBUG=1`：取消 `startplasma-wayland`、KWin 和 Plasma 会话的标准输出及标准错误重定向，使启动日志直接显示在当前终端。默认值为 `0`。该变量本身不会修改 Qt 日志分类；需要更详细的 KWin 日志时，应同时设置 `QT_LOGGING_RULES`。
 - `ANLAND_AUDIO_DEBUG=1`：为 PipeWire、`pipewire-pulse` 和 WirePlumber 启用详细日志，分别设置脚本内使用的 `PIPEWIRE_DEBUG` 和 `WIREPLUMBER_DEBUG`。日志保存在 Anland Socket 所在目录；默认通常为 Termux 中的 `$TMPDIR/anland/` 或容器中的 `/tmp/anland/`。
 - `ANLAND_SKIP_IMPLICIT_SYNC_WAIT`：仅在未设置时默认赋值为 `1`，允许带补丁的 KWin 跳过额外的 dma-buf 隐式同步等待。已有值会保留并导出；在启动脚本前设置 `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=0` 可保留该等待。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：强制使用上文所述的 Zink/RADV Xclipse surfaceless 回退路径。
 
 例如，同时显示 Plasma、KWin 和音频服务的调试输出：
 
@@ -80,6 +89,7 @@ scripts/startplasma-anland.sh
 - `ANLAND_WESTON_DEBUG=1`：向 Weston 添加 `--debug`，启用 `weston_debug_v1` 调试协议和 Weston 截图接口。它不会自动订阅更多日志分类。
 - `ANLAND_AUDIO_DEBUG=1`：为 PipeWire、`pipewire-pulse` 和 WirePlumber 启用详细日志。
 - `ANLAND_LOG_DIR=<目录>`：指定音频服务日志目录；默认是 `$XDG_RUNTIME_DIR/anland-logs`。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Zink/RADV Xclipse surfaceless 回退路径。
 
 例如：
 
@@ -103,6 +113,7 @@ scripts/startweston-anland.sh
 - `GNOME_WAYLAND_DISPLAY=<Socket 名称>`：修改 Wayland Socket 名称，默认值为 `wayland-anland`。
 - `ANLAND_SOCKET=<路径>`：覆盖 Anland 显示守护程序的 Socket 路径。
 - `ANLAND_LOG_DIR=<目录>`：修改 GNOME 会话、XSettings、D-Bus 和音频日志目录，默认值为 `$XDG_RUNTIME_DIR/anland-logs`。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Zink/RADV Xclipse surfaceless 回退路径。
 
 该脚本通过 `dbus-run-session` 启动 GNOME，准备 Anland GNOME 会话定义；当容器系统 D-Bus 不可用时启动私有兼容系统总线；当用户 systemd 管理器不可用时回退到独立的 GNOME 会话服务。在 Termux 原生会话中，脚本会等待 Mutter 发布 XWayland 环境后再启动 XSettings 服务，使 X11 应用获得正确的缩放信息。
 
@@ -184,6 +195,9 @@ Mesa 的调试变量会被 KWin、Weston、XWayland 及其启动的应用继承�
 - `MESA_LOG_FILE_AUTO=1`：在 `/tmp/` 中为各进程创建独立的 `mesa_<进程名>_<PID>_*.log`，避免多个桌面进程共用一个日志文件。
 - `TU_DEBUG=startup`：输出 Turnip Vulkan 驱动的启动和设备初始化信息。
 - `FD_MESA_DEBUG=msgs,perf`：输出 Freedreno Gallium 驱动消息及性能警告。
+- `RADV_XCLIPSE_LOG=1`：将 RADV Xclipse 的 `[BUILD]` 行和诊断标记输出到标准错误；`RADV_XCLIPSE_LOG=2` 会增加详细跟踪信息。在容器中，它相当于 glibc 构建版的 Android 属性 `debug.radv_xclipse_log`。
+- `MESA_VK_WSI_DEBUG=sw`：强制 RADV Xclipse 通过 CPU 拷贝进行呈现，适合容器的 X 服务器缺少 DRI3 或 Wayland 合成器不支持 linux-dmabuf 的情况。
+- `VK_LOADER_DEBUG=error,warn`：输出 Vulkan 加载器的 ICD 查找和加载诊断信息，适合排查 `VK_DRIVER_FILES` 未解析到预期驱动的问题。
 
 例如，记录 Plasma/KWin 启动期间的 Mesa 和 EGL 日志：
 
@@ -199,7 +213,7 @@ scripts/startplasma-anland.sh
 排查高通 GPU 卡死或渲染错误时，还可按现象单独尝试 `TU_DEBUG=flushall`、`TU_DEBUG=syncdraw`、`FD_MESA_DEBUG=flush` 等选项。这些选项会强制同步、刷新缓存或改变渲染路径，可能显著降低性能并掩盖时序问题，因此不应作为正常启动配置，也不应一次启用大量选项。
 
 > [!NOTE]
-> 两个启动脚本会根据 `/dev/kgsl-3d0` 和 `/dev/dri/renderD128` 自动选择图形路径，并会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER` 等驱动选择变量。不要用这些变量绕过脚本的设备检测来收集日志；如需强制图形路径，应先确认 Termux 原生环境和容器环境的设备节点及驱动能力。
+> 三个启动脚本都会自动选择图形路径。当 `/dev/kgsl-3d0` 可读时使用 Freedreno/Turnip；否则需要存在 Xclipse RADV ICD 和可读的 `/dev/dri/renderD*` 节点，脚本随后配置基于 RADV 的 Mesa Zink，并选择 `sgpu` 渲染节点（依次回退到 `/dev/dri/renderD128` 和第一个可读节点）。脚本会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 等驱动选择变量。不要用这些变量绕过脚本的设备检测来收集日志；如需强制图形路径，应先确认 Termux 原生环境和容器环境的设备节点及驱动能力；对于 Xclipse，`ANLAND_XCLIPSE_SURFACELESS=1` 是受支持的 KWin 回退方案。
 
 ## 构建
 
@@ -344,6 +358,13 @@ Termux 软件包关联的 Pull request：https://github.com/lfdevs/termux-packag
 
 Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packages/pull/25
 
+### RADV Xclipse
+
+三星 Xclipse GPU 通过 Mesa Zink 使用修改版 RADV Vulkan 驱动。本仓库使用以下两种预构建产物，不自行编译 RADV：
+
+- **Termux 原生环境：** 由 <https://github.com/NoNameWasDefined/termux-packages> 的 `radv-xclipse` 分支构建的 `mesa-vulkan-icd-radeon` Termux 软件包。它会安装 `$PREFIX/lib/libvulkan_radeon.so` 和 `$PREFIX/share/vulkan/icd.d/radeon_icd.json`。已验证的产物来自 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>。
+- **glibc 容器：** 来自 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 的 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`。其 `install.sh` 会安装 `/usr/lib/xclipse/libvulkan_radeon.so` 和 `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`。该下载地址记录在 `images/packages.json` 的 `xclipse` 键下，并以 `XCLIPSE_URL` 传给 Dockerfile。该驱动需要 glibc 2.29 或更新版本，以及镜像 Dockerfile 中安装的 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库。
+
 ## GitHub Actions
 
 仓库在 [`.github/workflows/`](../.github/workflows/) 中提供 8 条工作流。软件包和容器镜像均面向 ARM64；工作流生成的软件包、APK、校验和或容器镜像用于发布和后续集成验证，不能替代 Android 实机上的显示、输入、音频等运行时测试。
@@ -397,7 +418,7 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 工作流文件：[`build-images.yml`](../.github/workflows/build-images.yml)
 
-用于组合当前仓库中的 Dockerfile 与 `images/packages.json` 记录的 KWin、Mutter 或 Weston、XWayland、Mesa ARM64 构建产物，构建并推送 PRoot 容器镜像到 GHCR，同时为镜像摘要生成构建来源证明。
+用于组合当前仓库中的 Dockerfile 与 `images/packages.json` 记录的 KWin、Mutter 或 Weston、XWayland、Mesa 以及 glibc RADV Xclipse ARM64 产物，构建并推送 PRoot 容器镜像到 GHCR，同时为镜像摘要生成构建来源证明。工作流会解析 `xclipse` 对应的下载地址，并以构建参数 `XCLIPSE_URL` 传给各 Dockerfile；每个 Dockerfile 都会校验该参数、安装驱动所需的运行库、下载并解压归档，然后运行其中的 `install.sh`。
 
 仅支持手动触发，输入选项如下：
 

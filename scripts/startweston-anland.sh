@@ -12,9 +12,78 @@ ANLAND_WESTON_SCALE=${ANLAND_WESTON_SCALE:-1}
 ANLAND_WESTON_START_ATTEMPTS=${ANLAND_WESTON_START_ATTEMPTS:-3}
 ANLAND_WESTON_RETRY_WINDOW=${ANLAND_WESTON_RETRY_WINDOW:-60}
 ANLAND_HAVE_KGSL=0
+ANLAND_HAVE_XCLIPSE=0
+ANLAND_XCLIPSE_ICD=
+ANLAND_XCLIPSE_RENDER_NODE=
 
 if [[ -r /dev/kgsl-3d0 ]]; then
     ANLAND_HAVE_KGSL=1
+fi
+
+find_xclipse_icd() {
+    local prefix=${PREFIX:-}
+    local icd library
+
+    # Prefer the glibc container driver; inside a PRoot/Chroot/LXC container
+    # the Termux prefix and TERMUX_VERSION may still be present.
+    if [[ -r /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json ]] &&
+        [[ -r /usr/lib/xclipse/libvulkan_radeon.so ]]; then
+        printf '%s\n' /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+        return 0
+    fi
+
+    if [[ -n ${TERMUX_VERSION:-} && -n $prefix ]]; then
+        prefix=${prefix%/}
+        icd="$prefix/share/vulkan/icd.d/radeon_icd.json"
+        library="$prefix/lib/libvulkan_radeon.so"
+        if [[ -r $icd && -r $library ]]; then
+            printf '%s\n' "$icd"
+            return 0
+        fi
+    fi
+    return 1
+}
+
+find_xclipse_render_node() {
+    local node name driver_path
+    local -a readable_nodes=()
+
+    for node in /dev/dri/renderD*; do
+        [[ -e $node && -r $node ]] || continue
+        readable_nodes+=("$node")
+        name=${node##*/}
+        if [[ -r /sys/class/drm/$name/device/uevent ]] &&
+            grep -q '^DRIVER=sgpu$' "/sys/class/drm/$name/device/uevent" 2>/dev/null; then
+            printf '%s\n' "$node"
+            return 0
+        fi
+        if [[ -L /sys/class/drm/$name/device/driver ]]; then
+            driver_path=$(readlink -f -- "/sys/class/drm/$name/device/driver" 2>/dev/null || true)
+            if [[ ${driver_path##*/} == sgpu ]]; then
+                printf '%s\n' "$node"
+                return 0
+            fi
+        fi
+    done
+
+    [[ ${#readable_nodes[@]} -gt 0 ]] || return 1
+    for node in "${readable_nodes[@]}"; do
+        if [[ $node == /dev/dri/renderD128 ]]; then
+            printf '%s\n' "$node"
+            return 0
+        fi
+    done
+    printf '%s\n' "${readable_nodes[0]}"
+}
+
+if [[ $ANLAND_HAVE_KGSL -eq 0 ]]; then
+    if ANLAND_XCLIPSE_ICD=$(find_xclipse_icd) &&
+        ANLAND_XCLIPSE_RENDER_NODE=$(find_xclipse_render_node); then
+        ANLAND_HAVE_XCLIPSE=1
+    else
+        ANLAND_XCLIPSE_ICD=
+        ANLAND_XCLIPSE_RENDER_NODE=
+    fi
 fi
 
 show_usage() {
@@ -30,7 +99,8 @@ show_usage() {
         '  ANLAND_WESTON_START_ATTEMPTS  Maximum startup attempts (default: 3)' \
         '  ANLAND_WESTON_RETRY_WINDOW    Retry crashes within this many seconds (default: 60)' \
         '  ANLAND_AUDIO_DEBUG=1       Enable verbose PipeWire/WirePlumber logs' \
-        '  ANLAND_LOG_DIR             Directory for PipeWire service logs'
+        '  ANLAND_LOG_DIR             Directory for PipeWire service logs' \
+        '  ANLAND_XCLIPSE_SURFACELESS  Set to 1 to force surfaceless EGL for Xclipse (no DRM device)'
 }
 
 print_error() {
@@ -173,6 +243,7 @@ set_common_environment() {
     unset ANLAND ANLAND_NO_DRM_DEVICE ANLAND_DRM_DEVICE EGL_PLATFORM
     unset MESA_LOADER_DRIVER_OVERRIDE TURNIP_KMD GALLIUM_DRIVER
     unset FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+    unset VK_DRIVER_FILES VK_ICD_FILENAMES VK_ADD_DRIVER_FILES
 
     export QT_QPA_PLATFORM=wayland
     export XDG_CURRENT_DESKTOP=Weston
@@ -187,6 +258,24 @@ enable_kgsl() {
     export GALLIUM_DRIVER=freedreno
     export FD_FORCE_KGSL=1
     export XWAYLAND_FORCE_KGSL_SURFACELESS=1
+}
+
+enable_xclipse() {
+    export MESA_LOADER_DRIVER_OVERRIDE=zink
+    export GALLIUM_DRIVER=zink
+    export VK_DRIVER_FILES="$ANLAND_XCLIPSE_ICD"
+    unset VK_ICD_FILENAMES TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+
+    # The normal path gives KWin the sgpu render device. Surfaceless EGL is
+    # available as an explicit fallback for setups where KWin cannot use it.
+    if [[ ${ANLAND_XCLIPSE_SURFACELESS:-0} == 1 ]]; then
+        unset ANLAND_DRM_DEVICE
+        export ANLAND_NO_DRM_DEVICE=1
+        export EGL_PLATFORM=surfaceless
+    else
+        unset ANLAND_NO_DRM_DEVICE EGL_PLATFORM
+        export ANLAND_DRM_DEVICE="$ANLAND_XCLIPSE_RENDER_NODE"
+    fi
 }
 
 process_matches_pipewire_runtime() {
@@ -483,6 +572,8 @@ start_weston() {
     set_common_environment
     if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
         enable_kgsl
+    elif [[ $ANLAND_HAVE_XCLIPSE -eq 1 ]]; then
+        enable_xclipse
     fi
 
     export ANLAND_SOCKET WESTON_SOCKET ANLAND_WESTON_SCALE XDG_RUNTIME_DIR

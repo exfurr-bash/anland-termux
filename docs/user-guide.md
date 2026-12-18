@@ -162,18 +162,75 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > * Installing [Termux:API](https://github.com/termux/termux-api) is recommended; it improves desktop stability in Termux Native and PRoot containers.
 > * When running KDE Plasma Wayland in Termux Native, you must also install the modified LayerShellQt package: <https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.7.5-1>
 
-4. Install the Freedreno (KGSL) driver in your runtime environment.
+4. Install the graphics driver in your runtime environment.
+
+   <details>
+   <summary>Qualcomm Adreno (Freedreno / Turnip)</summary>
 
    For Termux Native: `pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
 
    For Linux containers, follow the instructions on this page: <https://github.com/lfdevs/mesa-for-android-container/releases/latest>
+
+   </details>
+
+   <details>
+   <summary>Samsung Xclipse (RADV over Zink)</summary>
+
+   The helper scripts use Mesa Zink on top of the patched RADV Xclipse Vulkan driver. Zink requires a working Mesa EGL/GLES stack, and RADV requires a readable render node such as `/dev/dri/renderD128` on the `sgpu` driver.
+
+   **Termux Native**
+
+   Install Mesa (which provides Zink) and the Vulkan loader, then install the `mesa-vulkan-icd-radeon` package. The package is built from the Xclipse `termux-packages` branch; download the `debs-aarch64-*.tar` artifact from <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>, extract it, and install `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`:
+
+   ```sh
+   pkg install mesa vulkan-loader
+   pkg install ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
+   ```
+
+   Verify that the driver is detected:
+
+   ```sh
+   VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json vulkaninfo --summary
+   ```
+
+   The output should report `AMD Radeon Graphics (RADV ...)` with an `.sgpu` device.
+
+   **Linux containers**
+
+   The project’s Debian 13 and Ubuntu 26.04 container images already install the glibc build of the RADV Xclipse driver at `/usr/lib/xclipse/libvulkan_radeon.so` with the ICD file `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`.
+
+   To install it manually in a Debian/Ubuntu container, install the X11/xcb, Wayland, Vulkan loader, and C++ runtime libraries, download `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip` from <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5>, extract it, and run its `install.sh` as root:
+
+   ```sh
+   sudo apt install libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
+       libxcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-shm0 \
+       libxcb-sync1 libxcb-xfixes0 libxshmfence1
+   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse
+   sudo sh /tmp/radv-xclipse/radv-xclipse-glibc-27.0.0-devel-1fb017b/install.sh
+   ```
+
+   Verify that the driver is detected:
+
+   ```sh
+   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json vulkaninfo --summary
+   ```
+
+   Make sure `/dev/dri/renderD*` is readable inside the container; `proot-distro` binds `/dev` by default.
+
+   The helper startup scripts configure the Xclipse path automatically:
+
+   * `MESA_LOADER_DRIVER_OVERRIDE=zink` and `GALLIUM_DRIVER=zink` select Mesa Zink, while `VK_DRIVER_FILES` points to the detected RADV Xclipse ICD. Inherited `VK_ICD_FILENAMES`, `VK_ADD_DRIVER_FILES`, `TURNIP_KMD`, and KGSL variables are cleared.
+   * KWin receives `ANLAND_DRM_DEVICE` set to the detected `sgpu` render node, with fallbacks to `/dev/dri/renderD128` and then the first readable render node.
+   * If the normal path cannot initialize the compositor, start the script with `ANLAND_XCLIPSE_SURFACELESS=1`. It sets `ANLAND_NO_DRM_DEVICE=1` and `EGL_PLATFORM=surfaceless` while keeping Zink and the RADV Xclipse ICD configured. This fallback is mainly useful for KWin; Weston and Mutter already use surfaceless EGL in their Anland backends.
+
+   </details>
 
 5. Hold the XWayland, KWin, Weston, Mutter, and Mesa packages to prevent them from being affected by updates.
 
    For example, in Termux Native:
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
+   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
    ```
 
    Or in Debian 13 or Ubuntu 26.04 containers:
@@ -191,7 +248,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > Create `$PREFIX/etc/apt/preferences.d/hold-anland-package`:
 >
 > ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
+> Package: xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
 > Pin: release *
 > Pin-Priority: -1
 > ```
@@ -264,7 +321,7 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 > [!TIP]
 >
 > * If the desktop shows a black screen, try opening the “Anland Termux” app and leaving it in the background before running the helper script.
-> * If the helper script cannot enter the KDE Plasma desktop or the desktop session is unstable, you can manually start the desktop session with the following commands for your runtime environment. **Pay close attention to the comments in the commands and choose the appropriate options.** These commands currently cannot start the PipeWire audio service; you must also **disable microphone and camera forwarding** in the “Anland Termux” app’s settings.
+> * If the helper script cannot enter the KDE Plasma desktop or the desktop session is unstable, you can manually start the desktop session with the following commands for your runtime environment. **Pay close attention to the comments in the commands and choose the appropriate options.** These commands currently cannot start the PipeWire audio service; you must also **disable microphone and camera forwarding** in the “Anland Termux” app’s settings. For Samsung Xclipse GPUs, use the commented Zink + RADV Xclipse lines instead of the Freedreno (KGSL) lines. In the manual commands, point `VK_DRIVER_FILES` to the detected Xclipse ICD and either set `ANLAND_DRM_DEVICE` to the `sgpu` render node (for example `/dev/dri/renderD128`) or keep the surfaceless fallback (`ANLAND_NO_DRM_DEVICE=1` and `EGL_PLATFORM=surfaceless`). In the helper scripts, `ANLAND_DRM_DEVICE` is selected automatically, and `ANLAND_XCLIPSE_SURFACELESS=1` enables the surfaceless fallback.
 >
 >   <details>
 >   <summary>Linux containers</summary>
@@ -288,6 +345,10 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >   
 >   # Enable Freedreno (KGSL) driver for devices with Adreno GPU
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
+>
+>   # For Samsung Xclipse GPUs, use Zink + RADV Xclipse instead (and remove the KGSL variables above).
+>   # Keep the ANLAND_DRM_DEVICE / ANLAND_NO_DRM_DEVICE and EGL_PLATFORM settings selected above.
+>   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
 >
 >   export XDG_RUNTIME_DIR=/run/user/$(id -u)
 >   sudo mkdir -p /run/user/$(id -u)
@@ -333,6 +394,10 @@ Or, to run Anland: Termux with GNOME in Termux Native using the GitHub Termux re
 >   
 >   # Enable Freedreno (KGSL) driver for devices with Adreno GPU
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
+>
+>   # For Samsung Xclipse GPUs, use Zink + RADV Xclipse instead (and remove the KGSL variables above).
+>   # Keep ANLAND_NO_DRM_DEVICE=1 EGL_PLATFORM=surfaceless above, or replace them with ANLAND_DRM_DEVICE=/dev/dri/renderD128.
+>   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json
 >
 >   rm -f $XDG_RUNTIME_DIR/wayland-* > /dev/null 2>&1
 >   dbus-run-session startplasma-wayland > /dev/null 2>&1

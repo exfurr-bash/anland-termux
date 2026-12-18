@@ -18,7 +18,7 @@ Based on Anland, this project connects the Android display client, the Termux da
 - `termux/anland/AnlandBridge.java`: entry point bundled in the Termux package. It detects the installed APK and starts `CompatibleBridge` when needed.
 - `packages/anland/`: draft Termux Packages recipe for building the daemon as a Termux package.
 - `scripts/`: Helper startup scripts for KDE Plasma, GNOME, and Weston in the Termux native environment and PRoot, Chroot, and LXC containers.
-- `images/`: ARM64 PRoot container image definitions for Debian 13 and Ubuntu 26.04. `images/packages.json` records download URLs for KWin, Mutter, Weston, XWayland, and Mesa build artifacts.
+- `images/`: ARM64 PRoot container image definitions for Debian 13 and Ubuntu 26.04. `images/packages.json` records download URLs for KWin, Mutter, Weston, XWayland, Mesa, and the glibc RADV Xclipse driver build artifacts.
 - `tools/`: local build entry points for the Android app and the Termux daemon.
 - `.github/workflows/`: GitHub Actions workflows for APKs, Debian packages, and container images.
 - `docs/`: English and Chinese user and developer documentation; Chinese files use the `_zh.md` suffix.
@@ -57,6 +57,14 @@ Set debugging variables before running the startup script. The examples below wo
 
 ### Helper Startup Scripts
 
+All three helper startup scripts select a graphics path at startup and configure the session environment after clearing inherited driver-selection variables:
+
+- **Freedreno / Turnip (KGSL):** used when `/dev/kgsl-3d0` is readable. The scripts set `MESA_LOADER_DRIVER_OVERRIDE=kgsl`, `TURNIP_KMD=kgsl`, `GALLIUM_DRIVER=freedreno`, `FD_FORCE_KGSL=1`, and `XWAYLAND_FORCE_KGSL_SURFACELESS=1`.
+- **Samsung Xclipse:** used when `/dev/kgsl-3d0` is not readable, an Xclipse RADV ICD and its `libvulkan_radeon.so` are readable, and a readable `/dev/dri/renderD*` node exists. ICD discovery prefers the glibc container driver (`/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json` with `/usr/lib/xclipse/libvulkan_radeon.so`), then the Termux native driver (`$PREFIX/share/vulkan/icd.d/radeon_icd.json` with `$PREFIX/lib/libvulkan_radeon.so`) when `TERMUX_VERSION` and `PREFIX` are set. The scripts set `MESA_LOADER_DRIVER_OVERRIDE=zink`, `GALLIUM_DRIVER=zink`, and `VK_DRIVER_FILES` to the detected ICD, and pass KWin `ANLAND_DRM_DEVICE` set to the detected render node. Render-node detection scans readable `/dev/dri/renderD*` nodes, prefers one whose `/sys/class/drm/<node>/device/uevent` contains `DRIVER=sgpu` (or whose driver symlink resolves to `sgpu`), and otherwise falls back to `/dev/dri/renderD128` and then the first readable node.
+- **Surfaceless fallback:** set `ANLAND_XCLIPSE_SURFACELESS=1` before starting any helper script to keep Zink and the RADV Xclipse ICD but set `ANLAND_NO_DRM_DEVICE=1` and `EGL_PLATFORM=surfaceless` instead of passing KWin a DRM device. This is mainly useful for KWin when the normal Xclipse device path cannot initialize; the Weston and Mutter Anland backends already use surfaceless EGL.
+
+Common environment setup clears inherited `ANLAND_DRM_DEVICE`, `ANLAND_NO_DRM_DEVICE`, `EGL_PLATFORM`, `MESA_LOADER_DRIVER_OVERRIDE`, `TURNIP_KMD`, `GALLIUM_DRIVER`, `FD_FORCE_KGSL`, `XWAYLAND_FORCE_KGSL_SURFACELESS`, `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `VK_ADD_DRIVER_FILES`. `ANLAND_XCLIPSE_SURFACELESS` is intentionally preserved so the fallback survives this reset.
+
 #### KDE Plasma
 
 Script: `scripts/startplasma-anland.sh`
@@ -64,6 +72,7 @@ Script: `scripts/startplasma-anland.sh`
 - `ANLAND_PLASMA_DEBUG=1`: stops redirecting standard output and standard error from `startplasma-wayland`, KWin, and the Plasma session, so startup logs are displayed directly in the current terminal. The default is `0`. This variable does not change Qt logging categories; for more detailed KWin logs, also set `QT_LOGGING_RULES`.
 - `ANLAND_AUDIO_DEBUG=1`: enables verbose logging for PipeWire, `pipewire-pulse`, and WirePlumber by setting the script’s `PIPEWIRE_DEBUG` and `WIREPLUMBER_DEBUG` variables. Logs are saved in the directory containing the Anland socket, usually `$TMPDIR/anland/` in Termux or `/tmp/anland/` in containers.
 - `ANLAND_SKIP_IMPLICIT_SYNC_WAIT`: defaults to `1` only when unset, allowing patched KWin to skip its extra implicit dma-buf synchronization wait. Existing values are preserved and exported; set `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=0` before starting the script to retain that wait.
+- `ANLAND_XCLIPSE_SURFACELESS=1`: forces the Zink/RADV Xclipse surfaceless fallback described above.
 
 For example, to display debug output from Plasma, KWin, and audio services at the same time:
 
@@ -81,6 +90,7 @@ Script: `scripts/startweston-anland.sh`
 - `ANLAND_WESTON_DEBUG=1`: adds `--debug` to Weston, enabling the `weston_debug_v1` debugging protocol and the Weston screenshot interface. It does not automatically subscribe to additional log scopes.
 - `ANLAND_AUDIO_DEBUG=1`: enables verbose logging for PipeWire, `pipewire-pulse`, and WirePlumber.
 - `ANLAND_LOG_DIR=<directory>`: sets the directory for audio-service logs; the default is `$XDG_RUNTIME_DIR/anland-logs`.
+- `ANLAND_XCLIPSE_SURFACELESS=1`: forces the Zink/RADV Xclipse surfaceless fallback for the session.
 
 For example:
 
@@ -104,6 +114,7 @@ Script: `scripts/startgnome-anland.sh`
 - `GNOME_WAYLAND_DISPLAY=<socket name>`: changes the Wayland socket name. The default is `wayland-anland`.
 - `ANLAND_SOCKET=<path>`: overrides the Anland display-daemon socket path.
 - `ANLAND_LOG_DIR=<directory>`: changes the directory for GNOME session, XSettings, D-Bus, and audio logs. The default is `$XDG_RUNTIME_DIR/anland-logs`.
+- `ANLAND_XCLIPSE_SURFACELESS=1`: forces the Zink/RADV Xclipse surfaceless fallback for the session.
 
 The helper starts GNOME through `dbus-run-session`, prepares an Anland GNOME session definition, starts a private compatibility system bus when the container system bus is unavailable, and falls back to a standalone GNOME session service when a user systemd manager is not available. In Termux native sessions it starts the XSettings service after Mutter publishes the XWayland environment so X11 applications can receive the correct scaling information.
 
@@ -185,6 +196,9 @@ Mesa debugging variables are inherited by KWin, Weston, XWayland, and the applic
 - `MESA_LOG_FILE_AUTO=1`: creates a separate `mesa_<process name>_<PID>_*.log` for each process in `/tmp/`, preventing multiple desktop processes from sharing one log file.
 - `TU_DEBUG=startup`: prints Turnip Vulkan driver startup and device-initialization information.
 - `FD_MESA_DEBUG=msgs,perf`: prints Freedreno Gallium driver messages and performance warnings.
+- `RADV_XCLIPSE_LOG=1`: prints the RADV Xclipse `[BUILD]` line and diagnostic markers to stderr; `RADV_XCLIPSE_LOG=2` adds the verbose trace. In containers this is the glibc build’s equivalent of the Android build’s `debug.radv_xclipse_log` property.
+- `MESA_VK_WSI_DEBUG=sw`: forces the RADV Xclipse driver to present through a CPU copy, useful when a container’s X server lacks DRI3 or a Wayland compositor lacks linux-dmabuf support.
+- `VK_LOADER_DEBUG=error,warn`: prints Vulkan loader ICD discovery and loading diagnostics, useful when `VK_DRIVER_FILES` does not resolve to the expected driver.
 
 For example, to record Mesa and EGL logs while Plasma/KWin starts:
 
@@ -200,7 +214,7 @@ scripts/startplasma-anland.sh
 When troubleshooting Qualcomm GPU hangs or rendering errors, you can also try options such as `TU_DEBUG=flushall`, `TU_DEBUG=syncdraw`, or `FD_MESA_DEBUG=flush` individually, according to the symptom. These options force synchronization, flush caches, or alter rendering paths; they can significantly reduce performance and mask timing issues. Do not use them in normal startup configurations or enable many of them at once.
 
 > [!NOTE]
-> Both startup scripts select a graphics path automatically based on `/dev/kgsl-3d0` and `/dev/dri/renderD128`, and clear inherited driver-selection variables such as `MESA_LOADER_DRIVER_OVERRIDE`, `TURNIP_KMD`, and `GALLIUM_DRIVER`. Do not use these variables to bypass the scripts’ device detection when collecting logs. If you need to force a graphics path, first confirm the device nodes and driver capabilities in both the Termux native environment and containers.
+> All three startup scripts select a graphics path automatically. They use Freedreno/Turnip when `/dev/kgsl-3d0` is readable; otherwise they require an Xclipse RADV ICD and a readable `/dev/dri/renderD*` node, then configure Mesa Zink over RADV and select the `sgpu` render node (falling back to `/dev/dri/renderD128` and then the first readable node). The scripts clear inherited driver-selection variables such as `MESA_LOADER_DRIVER_OVERRIDE`, `TURNIP_KMD`, `GALLIUM_DRIVER`, `VK_DRIVER_FILES`, and `VK_ICD_FILENAMES`. Do not use these variables to bypass the scripts’ device detection when collecting logs. If you need to force a graphics path, first confirm the device nodes and driver capabilities in both the Termux native environment and containers; for Xclipse, `ANLAND_XCLIPSE_SURFACELESS=1` is the supported fallback for KWin.
 
 ## Build
 
@@ -346,6 +360,13 @@ For build instructions, refer to that project’s developer documentation. This 
 
 Related Termux package pull request: https://github.com/lfdevs/termux-packages/pull/25
 
+### RADV Xclipse
+
+Samsung Xclipse GPUs use Mesa Zink on top of the patched RADV Vulkan driver. This repository consumes two prebuilt variants rather than building RADV itself:
+
+- **Termux native:** the `mesa-vulkan-icd-radeon` Termux package built from <https://github.com/NoNameWasDefined/termux-packages> branch `radv-xclipse`. It installs `$PREFIX/lib/libvulkan_radeon.so` and `$PREFIX/share/vulkan/icd.d/radeon_icd.json`. The tested artifact is from <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>.
+- **glibc containers:** `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip` from <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5>. Its `install.sh` installs `/usr/lib/xclipse/libvulkan_radeon.so` and `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`. The URL is recorded under the `xclipse` key in `images/packages.json` and passed to the Dockerfiles as `XCLIPSE_URL`. The driver requires glibc 2.29 or newer and the X11/xcb, Wayland, Vulkan loader, and C++ runtime libraries installed by the image Dockerfiles.
+
 ## GitHub Actions
 
 The repository provides eight workflows in [`.github/workflows/`](../.github/workflows/). Packages and container images target ARM64. The packages, APKs, checksums, and container images produced by the workflows are for releases and subsequent integration verification; they do not replace runtime tests of display, input, audio, and other behavior on a physical Android device.
@@ -399,7 +420,7 @@ Before building, the workflow resolves the selected source to a commit and overr
 
 Workflow file: [`build-images.yml`](../.github/workflows/build-images.yml)
 
-Combines Dockerfiles in this repository with the KWin, Mutter, or Weston, XWayland, and Mesa ARM64 build artifacts recorded in `images/packages.json`, then builds and pushes PRoot container images to GHCR. It also generates build provenance for image digests.
+Combines Dockerfiles in this repository with the KWin, Mutter, or Weston, XWayland, Mesa, and glibc RADV Xclipse ARM64 artifacts recorded in `images/packages.json`, then builds and pushes PRoot container images to GHCR. It also generates build provenance for image digests. The workflow resolves the `xclipse` URL and passes it to each Dockerfile as the `XCLIPSE_URL` build argument; every Dockerfile validates the argument, installs the runtime libraries required by the driver, downloads and extracts the archive, and runs its `install.sh`.
 
 This workflow is manual only. Its inputs are:
 

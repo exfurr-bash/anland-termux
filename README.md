@@ -10,7 +10,8 @@ Use [Anland](https://github.com/SuperTurtleDev/anland/tree/legacy) in Termux, in
 
 * Supports Termux native environments and PRoot containers. This means you can experience an Anland-powered Wayland desktop even if your device is not rooted.
 * Provides ready-to-use [PRoot-Distro](https://github.com/termux/proot-distro) container images built through automated Docker workflows.
-* Supports hardware acceleration with the Freedreno and Turnip drivers on devices with Qualcomm Snapdragon processors.
+* Supports hardware acceleration with the Freedreno and Turnip drivers on devices with Qualcomm Snapdragon processors, and with Mesa Zink over the patched RADV driver on devices with Samsung Xclipse GPUs.
+* Provides helper scripts that automatically detect the graphics driver and configure the appropriate environment for both Termux native and PRoot/Chroot/LXC containers.
 * Supports hardware video decoding and encoding through [Termux:VA](https://github.com/lfdevs/termux-va). You can follow this guide to try it out: [Termux:VA User Guide](https://github.com/lfdevs/termux-va/blob/main/doc/user-guide.md)
 
 ## Compatibility
@@ -25,8 +26,9 @@ Use [Anland](https://github.com/SuperTurtleDev/anland/tree/legacy) in Termux, in
 
 ### Processor support
 
-* Most mainstream Qualcomm Snapdragon processors should be able to run Anland: Termux.
-* Other processors, such as MediaTek Dimensity, Google Tensor, and Samsung Exynos, can currently use only software rendering (LLVMpipe) and may not be able to enter the Wayland desktop. So far, only the Google Tensor G1 has been tested by me; it can successfully enter the desktop in PRoot or Chroot containers. For other processors, you can also follow the instructions in the User Guide to have a try.
+* Most mainstream Qualcomm Snapdragon processors should be able to run Anland: Termux with the Freedreno and Turnip drivers.
+* Samsung Exynos processors with Xclipse GPUs can use the RADV Xclipse Vulkan driver through Mesa Zink in both Termux native and PRoot/Chroot/LXC containers. Install the Xclipse driver as described in the User Guide. The Xclipse path has been tested on an Xclipse 530 (Galaxy A55).
+* Other processors, such as MediaTek Dimensity and Google Tensor, can currently use only software rendering (LLVMpipe) and may not be able to enter the Wayland desktop. So far, only the Google Tensor G1 has been tested by me; it can successfully enter the desktop in PRoot or Chroot containers. For other processors, you can also follow the instructions in the User Guide to have a try.
   **It would be helpful to share how this project works on your device in [Issues](https://github.com/lfdevs/anland-termux/issues).**
 
 ### Termux sources and variants

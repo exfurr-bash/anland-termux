@@ -153,18 +153,75 @@ echo $TERMUX_APP__APK_RELEASE
 > * 建议额外安装 [Termux API](https://github.com/termux/termux-api)，它将提高在 Termux Native 和 PRoot 容器中运行桌面的稳定性。
 > * 在 Termux Native 中运行 KDE Plasma Wayland，还需额外安装修改版的 LayerShellQt：<https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.7.5-1>
 
-4. 在实际运行环境中安装 Freedreno (KGSL) 驱动。
+4. 在实际运行环境中安装显卡驱动。
+
+   <details>
+   <summary>高通 Adreno（Freedreno / Turnip）</summary>
 
    对于 Termux Native：`pkg install tur-repo && pkg install mfac-mesa mfac-mesa-global`
 
    对于 Linux 容器，请按照该页面的说明进行安装：<https://github.com/lfdevs/mesa-for-android-container/releases/latest>
-  
+
+   </details>
+
+   <details>
+   <summary>三星 Xclipse（Zink + RADV）</summary>
+
+   一键脚本会在 Mesa Zink 之上使用修改版 RADV Xclipse Vulkan 驱动。Zink 需要可用的 Mesa EGL/GLES 运行环境，RADV 需要可读的渲染节点，例如 `sgpu` 驱动提供的 `/dev/dri/renderD128`。
+
+   **Termux Native**
+
+   请先安装提供 Zink 的 Mesa 和 Vulkan 加载器，再安装 `mesa-vulkan-icd-radeon` 软件包。该软件包由 Xclipse 分支的 `termux-packages` 构建；请从 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304> 下载 `debs-aarch64-*.tar` 构建产物，解压后安装其中的 `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`：
+
+   ```sh
+   pkg install mesa vulkan-loader
+   pkg install ./mesa-vulkan-icd-radeon_27.0.0_aarch64.deb
+   ```
+
+   可使用以下命令确认驱动已被识别：
+
+   ```sh
+   VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json vulkaninfo --summary
+   ```
+
+   输出中应显示 `AMD Radeon Graphics (RADV ...)`，且设备为 `.sgpu`。
+
+   **Linux 容器**
+
+   本项目构建的 Debian 13 和 Ubuntu 26.04 容器镜像已经内置 glibc 版本的 RADV Xclipse 驱动：`/usr/lib/xclipse/libvulkan_radeon.so` 及 ICD 文件 `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`。
+
+   如需在 Debian/Ubuntu 容器中手动安装，请安装 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库，从 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 下载 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`，解压后以 root 身份运行其中的 `install.sh`：
+
+   ```sh
+   sudo apt install libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
+       libxcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-shm0 \
+       libxcb-sync1 libxcb-xfixes0 libxshmfence1
+   unzip radv-xclipse-glibc-27.0.0-devel-1fb017b.zip -d /tmp/radv-xclipse
+   sudo sh /tmp/radv-xclipse/radv-xclipse-glibc-27.0.0-devel-1fb017b/install.sh
+   ```
+
+   可使用以下命令确认驱动已被识别：
+
+   ```sh
+   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json vulkaninfo --summary
+   ```
+
+   请确保容器内的 `/dev/dri/renderD*` 可读；`proot-distro` 默认会绑定 `/dev`。
+
+   一键脚本会自动配置 Xclipse 图形路径：
+
+   * 使用 `MESA_LOADER_DRIVER_OVERRIDE=zink` 和 `GALLIUM_DRIVER=zink` 启用 Mesa Zink，并通过 `VK_DRIVER_FILES` 指向检测到的 RADV Xclipse ICD；同时清除继承的 `VK_ICD_FILENAMES`、`VK_ADD_DRIVER_FILES`、`TURNIP_KMD` 和 KGSL 变量。
+   * 正常情况下，KWin 会收到指向检测到的 `sgpu` 渲染节点的 `ANLAND_DRM_DEVICE`；若无法确定，会依次回退到 `/dev/dri/renderD128` 和第一个可读的渲染节点。
+   * 如果正常路径无法初始化合成器，可以在运行脚本时设置 `ANLAND_XCLIPSE_SURFACELESS=1`。它会设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`，同时保留 Zink 与 RADV Xclipse ICD 配置。该回退主要用于 KWin；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
+
+   </details>
+
 5. 锁定 XWayland、KWin、Weston、Mutter 和 Mesa 等软件包的版本，避免其受到更新的影响。
 
    比如在 Termux Native 中：
 
    ```sh
-   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey
+   apt-mark hold xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
    ```
 
    又如在 Debian 13 或 Ubuntu 26.04 容器中：
@@ -182,7 +239,7 @@ echo $TERMUX_APP__APK_RELEASE
 > 添加文件 `$PREFIX/etc/apt/preferences.d/hold-anland-package`：
 >
 > ```text
-> Package: xwayland weston layer-shell-qt mutter libical spidermonkey
+> Package: xwayland weston layer-shell-qt mutter libical spidermonkey mesa mesa-vulkan-icd-radeon
 > Pin: release *
 > Pin-Priority: -1
 > ```
@@ -255,7 +312,7 @@ echo $TERMUX_APP__APK_RELEASE
 > [!TIP]
 >
 > * 如果桌面黑屏的话，可以尝试先打开“Anland Termux”应用并将其放在后台，然后再运行一键脚本。
-> * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。
+> * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。对于搭载三星 Xclipse GPU 的设备，请使用下方注释中的 Zink + RADV Xclipse 方案替换 Freedreno (KGSL) 方案。在手动启动命令中，请将 `VK_DRIVER_FILES` 指向检测到的 Xclipse ICD，并将 `ANLAND_DRM_DEVICE` 设置为 `sgpu` 渲染节点（例如 `/dev/dri/renderD128`），或保留 surfaceless 回退设置（`ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`）。使用一键脚本时会自动选择 `ANLAND_DRM_DEVICE`，也可通过 `ANLAND_XCLIPSE_SURFACELESS=1` 启用 surfaceless 回退方案。
 >
 >   <details>
 >   <summary>Linux 容器</summary>
@@ -280,6 +337,10 @@ echo $TERMUX_APP__APK_RELEASE
 >   # 为搭载 Adreno GPU 的设备启用 Freedreno (KGSL) 驱动
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
 >   
+>   # 对于搭载三星 Xclipse GPU 的设备，改用 Zink + RADV Xclipse 驱动（并取消上面的 KGSL 变量）：
+>   # 保留上方按容器类型选择的 ANLAND_DRM_DEVICE / ANLAND_NO_DRM_DEVICE 和 EGL_PLATFORM 设置。
+>   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+>
 >   export XDG_RUNTIME_DIR=/run/user/$(id -u)
 >   sudo mkdir -p /run/user/$(id -u)
 >   sudo chown $(id -un):$(id -gn) /run/user/$(id -u)
@@ -325,6 +386,10 @@ echo $TERMUX_APP__APK_RELEASE
 >   # 为搭载 Adreno GPU 的设备启用 Freedreno (KGSL) 驱动
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
 >   
+>   # 对于搭载三星 Xclipse GPU 的设备，改用 Zink + RADV Xclipse 驱动（并取消上面的 KGSL 变量）：
+>   # 保留上面的 ANLAND_NO_DRM_DEVICE=1 EGL_PLATFORM=surfaceless，或改为 ANLAND_DRM_DEVICE=/dev/dri/renderD128。
+>   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json
+>
 >   rm -f $XDG_RUNTIME_DIR/wayland-* > /dev/null 2>&1
 >   dbus-run-session startplasma-wayland > /dev/null 2>&1
 >   ```

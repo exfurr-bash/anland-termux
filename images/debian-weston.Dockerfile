@@ -5,12 +5,14 @@ FROM debian:${DEBIAN_VERSION}
 ARG WESTON_URL
 ARG XWAYLAND_URL
 ARG MESA_URL
+ARG XCLIPSE_URL
 
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     : "${WESTON_URL:?WESTON_URL must be provided}"; \
     : "${XWAYLAND_URL:?XWAYLAND_URL must be provided}"; \
     : "${MESA_URL:?MESA_URL must be provided}"; \
+    : "${XCLIPSE_URL:?XCLIPSE_URL must be provided}"; \
     apt update; \
     apt install -y --no-install-recommends \
         apt-transport-https \
@@ -23,6 +25,18 @@ RUN set -eux; \
         libgbm1 \
         libgl1-mesa-dri \
         libglx-mesa0 \
+        libstdc++6 \
+        libvulkan1 \
+        libwayland-client0 \
+        libx11-xcb1 \
+        libxcb1 \
+        libxcb-dri3-0 \
+        libxcb-present0 \
+        libxcb-randr0 \
+        libxcb-shm0 \
+        libxcb-sync1 \
+        libxcb-xfixes0 \
+        libxshmfence1 \
         locales \
         mesa-libgallium \
         mesa-vulkan-drivers \
@@ -43,6 +57,12 @@ RUN set -eux; \
         -exec apt reinstall -y --allow-downgrades {} +; \
     curl --fail --location --show-error --output /tmp/mesa.tar.gz "${MESA_URL}"; \
     tar -zxvf /tmp/mesa.tar.gz -C /; \
+    curl --fail --location --show-error --output /tmp/xclipse.zip "${XCLIPSE_URL}"; \
+    mkdir -p /tmp/xclipse-install; \
+    unzip -q /tmp/xclipse.zip -d /tmp/xclipse-install; \
+    xclipse_install="$(find /tmp/xclipse-install -type f -name install.sh -print -quit)"; \
+    test -n "$xclipse_install"; \
+    sh "$xclipse_install"; \
     printf '%s\n' \
         'Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-*' \
         'Pin: release *' \
@@ -54,6 +74,8 @@ RUN set -eux; \
         /tmp/weston.zip \
         /tmp/weston-debs-install \
         /tmp/mesa.tar.gz \
+        /tmp/xclipse.zip \
+        /tmp/xclipse-install \
         /var/lib/apt/lists/*
 
 RUN install -d -m 0755 /opt/lfdevs/anland

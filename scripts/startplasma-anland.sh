@@ -4,7 +4,6 @@ RED='\033[31m'
 GREEN='\033[32m'
 NC='\033[0m'
 
-ANLAND_HAVE_KGSL=0
 ANLAND_HAVE_DRM=0
 ANLAND_PLASMA_DEBUG=${ANLAND_PLASMA_DEBUG:-1}
 
@@ -13,11 +12,82 @@ if [[ ! -v ANLAND_SKIP_IMPLICIT_SYNC_WAIT ]]; then
 fi
 export ANLAND_SKIP_IMPLICIT_SYNC_WAIT
 
+ANLAND_HAVE_KGSL=0
+ANLAND_HAVE_XCLIPSE=0
+ANLAND_XCLIPSE_ICD=
+ANLAND_XCLIPSE_RENDER_NODE=
+
 if [[ -r /dev/kgsl-3d0 ]]; then
     ANLAND_HAVE_KGSL=1
 fi
 
-if [[ -r /dev/dri/renderD128 ]]; then
+find_xclipse_icd() {
+    local prefix=${PREFIX:-}
+    local icd library
+
+    # Prefer the glibc container driver; inside a PRoot/Chroot/LXC container
+    # the Termux prefix and TERMUX_VERSION may still be present.
+    if [[ -r /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json ]] &&
+        [[ -r /usr/lib/xclipse/libvulkan_radeon.so ]]; then
+        printf '%s\n' /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+        return 0
+    fi
+
+    if [[ -n ${TERMUX_VERSION:-} && -n $prefix ]]; then
+        prefix=${prefix%/}
+        icd="$prefix/share/vulkan/icd.d/radeon_icd.json"
+        library="$prefix/lib/libvulkan_radeon.so"
+        if [[ -r $icd && -r $library ]]; then
+            printf '%s\n' "$icd"
+            return 0
+        fi
+    fi
+    return 1
+}
+
+find_xclipse_render_node() {
+    local node name driver_path
+    local -a readable_nodes=()
+
+    for node in /dev/dri/renderD*; do
+        [[ -e $node && -r $node ]] || continue
+        readable_nodes+=("$node")
+        name=${node##*/}
+        if [[ -r /sys/class/drm/$name/device/uevent ]] &&
+            grep -q '^DRIVER=sgpu$' "/sys/class/drm/$name/device/uevent" 2>/dev/null; then
+            printf '%s\n' "$node"
+            return 0
+        fi
+        if [[ -L /sys/class/drm/$name/device/driver ]]; then
+            driver_path=$(readlink -f -- "/sys/class/drm/$name/device/driver" 2>/dev/null || true)
+            if [[ ${driver_path##*/} == sgpu ]]; then
+                printf '%s\n' "$node"
+                return 0
+            fi
+        fi
+    done
+
+    [[ ${#readable_nodes[@]} -gt 0 ]] || return 1
+    for node in "${readable_nodes[@]}"; do
+        if [[ $node == /dev/dri/renderD128 ]]; then
+            printf '%s\n' "$node"
+            return 0
+        fi
+    done
+    printf '%s\n' "${readable_nodes[0]}"
+}
+
+if [[ $ANLAND_HAVE_KGSL -eq 0 ]]; then
+    if ANLAND_XCLIPSE_ICD=$(find_xclipse_icd) &&
+        ANLAND_XCLIPSE_RENDER_NODE=$(find_xclipse_render_node); then
+        ANLAND_HAVE_XCLIPSE=1
+    else
+        ANLAND_XCLIPSE_ICD=
+        ANLAND_XCLIPSE_RENDER_NODE=
+    fi
+fi
+
+if [[ $ANLAND_HAVE_XCLIPSE -eq 1 || -r /dev/dri/renderD128 ]]; then
     ANLAND_HAVE_DRM=1
 fi
 
@@ -39,6 +109,7 @@ set_common_environment() {
     unset ANLAND_PIPEWIRE_UNRESTRICTED ANLAND_SOFTWARE_SESSION
     unset MESA_LOADER_DRIVER_OVERRIDE TURNIP_KMD GALLIUM_DRIVER
     unset FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+    unset VK_DRIVER_FILES VK_ICD_FILENAMES VK_ADD_DRIVER_FILES
 }
 
 enable_kgsl() {
@@ -47,6 +118,24 @@ enable_kgsl() {
     export GALLIUM_DRIVER=freedreno
     export FD_FORCE_KGSL=1
     export XWAYLAND_FORCE_KGSL_SURFACELESS=1
+}
+
+enable_xclipse() {
+    export MESA_LOADER_DRIVER_OVERRIDE=zink
+    export GALLIUM_DRIVER=zink
+    export VK_DRIVER_FILES="$ANLAND_XCLIPSE_ICD"
+    unset VK_ICD_FILENAMES TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+
+    # The normal path gives KWin the sgpu render device. Surfaceless EGL is
+    # available as an explicit fallback for setups where KWin cannot use it.
+    if [[ ${ANLAND_XCLIPSE_SURFACELESS:-0} == 1 ]]; then
+        unset ANLAND_DRM_DEVICE
+        export ANLAND_NO_DRM_DEVICE=1
+        export EGL_PLATFORM=surfaceless
+    else
+        unset ANLAND_NO_DRM_DEVICE EGL_PLATFORM
+        export ANLAND_DRM_DEVICE="$ANLAND_XCLIPSE_RENDER_NODE"
+    fi
 }
 
 show_starting_message() {
@@ -319,8 +408,8 @@ start_audio_services() {
 }
 
 start_termux_native() {
-    if [[ $ANLAND_HAVE_KGSL -eq 0 ]]; then
-        printf '%b\n' "${RED}Currently, running Anland: Termux in Termux Native on non-Snapdragon processors is not supported. Please try running it in a PRoot/Chroot/LXC container.${NC}" >&2
+    if [[ $ANLAND_HAVE_KGSL -eq 0 && $ANLAND_HAVE_XCLIPSE -eq 0 ]]; then
+        printf '%b\n' "${RED}No supported GPU driver was detected. Install the Freedreno (KGSL) driver on Snapdragon devices or the RADV Xclipse driver on Samsung Exynos devices (with a readable /dev/dri/renderD* node), or run Anland in a PRoot/Chroot/LXC container.${NC}" >&2
         return 1
     fi
 
@@ -341,9 +430,13 @@ start_termux_native() {
 
     set_common_environment
     export XDG_RUNTIME_DIR="$TMPDIR/run"
-    export ANLAND_NO_DRM_DEVICE=1
-    export EGL_PLATFORM=surfaceless
-    enable_kgsl
+    if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
+        export ANLAND_NO_DRM_DEVICE=1
+        export EGL_PLATFORM=surfaceless
+        enable_kgsl
+    else
+        enable_xclipse
+    fi
     start_audio_services
 
     rm -f "$XDG_RUNTIME_DIR"/wayland-* > /dev/null 2>&1
@@ -373,15 +466,21 @@ start_container() {
     export ANLAND_SOCKET=/tmp/anland/display_daemon.sock
     export ANLAND_PIPEWIRE_UNRESTRICTED=1
 
-    if [[ $ANLAND_HAVE_DRM -eq 1 ]]; then
+    if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
+        if [[ $ANLAND_HAVE_DRM -eq 1 ]]; then
+            export ANLAND_DRM_DEVICE=/dev/dri/renderD128
+        else
+            export ANLAND_NO_DRM_DEVICE=1
+            export EGL_PLATFORM=surfaceless
+        fi
+        enable_kgsl
+    elif [[ $ANLAND_HAVE_XCLIPSE -eq 1 ]]; then
+        enable_xclipse
+    elif [[ $ANLAND_HAVE_DRM -eq 1 ]]; then
         export ANLAND_DRM_DEVICE=/dev/dri/renderD128
     else
         export ANLAND_NO_DRM_DEVICE=1
         export EGL_PLATFORM=surfaceless
-    fi
-
-    if [[ $ANLAND_HAVE_KGSL -eq 1 ]]; then
-        enable_kgsl
     fi
 
     export XDG_RUNTIME_DIR="/run/user/$(id -u)"
@@ -394,7 +493,7 @@ start_container() {
     sudo chmod 1777 /tmp/.X11-unix
 
     show_starting_message
-    if [[ $ANLAND_HAVE_DRM -eq 0 && $ANLAND_HAVE_KGSL -eq 0 ]]; then
+    if [[ $ANLAND_HAVE_DRM -eq 0 && $ANLAND_HAVE_KGSL -eq 0 && $ANLAND_HAVE_XCLIPSE -eq 0 ]]; then
         export ANLAND_SOFTWARE_SESSION=1
     else
         unset ANLAND_SOFTWARE_SESSION

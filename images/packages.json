@@ -73,5 +73,20 @@
         }
       }
     }
+  },
+  "xclipse": {
+    "description": "RADV Vulkan driver for Samsung Xclipse GPUs (glibc Linux)",
+    "distributions": {
+      "debian": {
+        "trixie": {
+            "arm64": "https://github.com/JimVulkan/radv-xclipse/releases/download/v1.9.5/radv-xclipse-glibc-27.0.0-devel-1fb017b.zip"
+        }
+      },
+      "ubuntu": {
+        "resolute": {
+            "arm64": "https://github.com/JimVulkan/radv-xclipse/releases/download/v1.9.5/radv-xclipse-glibc-27.0.0-devel-1fb017b.zip"
+        }
+      }
+    }
   }
 }

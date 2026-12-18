@@ -95,6 +95,8 @@ jobs:
             '.xwayland.distributions[$distribution][$version].arm64' images/packages.json)
           mesa_url=$(jq -er --arg distribution "$distribution" --arg version "$version" \
             '.mesa.distributions[$distribution][$version].arm64' images/packages.json)
+          xclipse_url=$(jq -er --arg distribution "$distribution" --arg version "$version" \
+            '.xclipse.distributions[$distribution][$version].arm64' images/packages.json)
 
           {
             echo "dockerfile=$dockerfile"
@@ -106,6 +108,7 @@ jobs:
             echo "desktop_url=$desktop_url"
             echo "xwayland_url=$xwayland_url"
             echo "mesa_url=$mesa_url"
+            echo "xclipse_url=$xclipse_url"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to the Container registry
@@ -138,6 +141,7 @@ jobs:
             ${{ steps.config.outputs.desktop_url_arg }}=${{ steps.config.outputs.desktop_url }}
             XWAYLAND_URL=${{ steps.config.outputs.xwayland_url }}
             MESA_URL=${{ steps.config.outputs.mesa_url }}
+            XCLIPSE_URL=${{ steps.config.outputs.xclipse_url }}
 
       - name: Generate artifact attestation
         uses: actions/attest@v4

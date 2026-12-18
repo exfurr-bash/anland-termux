@@ -10,7 +10,8 @@
 
 * 支持 Termux 原生环境以及 PRoot 容器。这意味着即使你设备没有 Root 权限，也可以体验 Anland 加持下的 Wayland 桌面。
 * 基于自动构建的 Docker 工作流，提供开箱即用的 [PRoot-Distro](https://github.com/termux/proot-distro) 容器镜像。
-* 对于搭载高通骁龙处理器的设备，支持使用 Freedreno 及 Turnip 驱动进行硬件加速。
+* 对于搭载高通骁龙处理器的设备，支持使用 Freedreno 及 Turnip 驱动进行硬件加速；对于搭载三星 Xclipse GPU 的设备，支持通过 Mesa Zink 使用修改版 RADV 驱动进行硬件加速。
+* 提供一键脚本，可自动检测显卡驱动并为 Termux 原生环境以及 PRoot/Chroot/LXC 容器配置相应的运行环境。
 * 支持通过 [Termux:VA](https://github.com/lfdevs/termux-va) 进行硬件视频解码和编码，可以按照该指南来进行尝试：[Termux:VA User Guide](https://github.com/lfdevs/termux-va/blob/main/doc/user-guide.md)
 
 ## 兼容性
@@ -25,8 +26,9 @@
 
 ### 处理器的支持情况
 
-* 大部分主流的高通骁龙处理器应该能正常运行 Anland: Termux。
-* 其他处理器（如联发科天玑、Google Tensor、三星猎户座等）目前只能使用软件渲染（即 LLVMpipe），而且不一定能成功进入 Wayland 桌面。目前我只测试了 Google Tensor G1，它可以在 PRoot 或 Chroot 容器里成功进入桌面。对于其他处理器，你可以按照“用户指南”一节的说明先行尝试。
+* 大部分主流的高通骁龙处理器应该能使用 Freedreno 及 Turnip 驱动正常运行 Anland: Termux。
+* 搭载三星 Xclipse GPU 的三星猎户座处理器可以在 Termux 原生环境以及 PRoot/Chroot/LXC 容器中，通过 Mesa Zink 使用 RADV Xclipse Vulkan 驱动。请按照“用户指南”的说明安装 Xclipse 驱动。该方案已在 Xclipse 530（Galaxy A55）上进行测试。
+* 其他处理器（如联发科天玑、Google Tensor 等）目前只能使用软件渲染（即 LLVMpipe），而且不一定能成功进入 Wayland 桌面。目前我只测试了 Google Tensor G1，它可以在 PRoot 或 Chroot 容器里成功进入桌面。对于其他处理器，你可以按照“用户指南”一节的说明先行尝试。
   **欢迎在 [Issues](https://github.com/lfdevs/anland-termux/issues) 里反馈本项目在你的设备上的运行情况。**
 
 ### Termux 来源及变体
