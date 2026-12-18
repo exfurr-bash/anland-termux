@@ -25,6 +25,7 @@ RUN set -eux; \
         libgbm1 \
         libgl1-mesa-dri \
         libglx-mesa0 \
+        libllvm21 \
         libstdc++6 \
         libvulkan1 \
         libwayland-client0 \
@@ -66,6 +67,10 @@ RUN set -eux; \
     sh "$xclipse_install"; \
     test -s /usr/lib/xclipse/libvulkan_radeon.so; \
     test -s /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json; \
+    for library in /usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0 /usr/lib/xclipse/libvulkan_radeon.so; do \
+        deps="$(ldd "$library")"; \
+        if echo "$deps" | grep 'not found'; then exit 1; fi; \
+    done; \
     printf '%s\n' \
         'Package: xwayland libegl-mesa0 libgbm1 libgl1-mesa-dri libglx-mesa0 mesa-libgallium mesa-vulkan-drivers weston libweston-*' \
         'Pin: release *' \

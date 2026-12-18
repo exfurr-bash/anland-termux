@@ -43,14 +43,20 @@ jobs:
         run: |
           set -euo pipefail
           read -ra packages <<< "$PACKAGES"
-          ./scripts/run-docker.sh -d ./build-package.sh -I -C -a aarch64 "${packages[@]}"
+          # The Anland recipe tags predate the rolling Termux repository.
+          # Reuse current binary dependencies and rebuild the named packages.
+          ./scripts/run-docker.sh -d ./build-package.sh -I -w -f -C -a aarch64 "${packages[@]}"
 
       - name: Verify and checksum packages
         env:
           COMPONENT: ${{ matrix.component }}
         run: |
           set -euo pipefail
-          cd output
+          mkdir artifacts
+          for package in ${{ matrix.packages }}; do
+            cp output/"${package}"_*.deb artifacts/
+          done
+          cd artifacts
           test -s "${COMPONENT}"_*_aarch64.deb
           sha256sum *.deb > sha256sums.txt
 
@@ -58,6 +64,6 @@ jobs:
         with:
           name: termux-${{ matrix.component }}-aarch64
           path: |
-            output/*.deb
-            output/sha256sums.txt
+            artifacts/*.deb
+            artifacts/sha256sums.txt
           if-no-files-found: error
