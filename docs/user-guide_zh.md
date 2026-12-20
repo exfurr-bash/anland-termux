@@ -115,7 +115,7 @@ echo $TERMUX_APP__APK_RELEASE
    比如，在 Termux Native 中安装 XWayland 和 KWin：
 
    ```sh
-   pkg reinstall ./xwayland_24.1.15+anland1_aarch64.deb ./kwin_6.7.5+anland1_aarch64.deb
+   pkg install plasma-desktop plasma-workspace konsole ./layer-shell-qt_6.8.0+really6.7.5-1_aarch64.deb ./xwayland_24.1.15+anland1_aarch64.deb ./kwin_6.7.5+anland1_aarch64.deb
    ```
 
    又如，在 Termux Native 中安装 XWayland 和 Mutter：
@@ -150,7 +150,7 @@ echo $TERMUX_APP__APK_RELEASE
 > [!NOTE]
 >
 > * 建议额外安装 [Termux API](https://github.com/termux/termux-api)，它将提高在 Termux Native 和 PRoot 容器中运行桌面的稳定性。
-> * 在 Termux Native 中运行 KDE Plasma Wayland，还需额外安装修改版的 LayerShellQt：<https://github.com/lfdevs/termux-packages/releases/tag/layer-shell-qt_6.7.5-1>
+> * 在 Termux Native 中运行 KDE Plasma Wayland，还需额外安装修改版的 LayerShellQt：<https://github.com/exfurr-bash/anland-termux/releases/tag/5.13.4.1-xclipse.1>
 
 4. 在实际运行环境中安装显卡驱动。
 
@@ -164,13 +164,36 @@ echo $TERMUX_APP__APK_RELEASE
    </details>
 
    <details>
-   <summary>三星 Xclipse（Zink + RADV）</summary>
+   <summary>三星 Xclipse（修改版 Mesa RadeonSI/RADV 或 Zink + RADV）</summary>
 
-   一键脚本会通过修改版 RADV Xclipse Vulkan 驱动运行 Mesa Zink。Zink 需要可用的 Mesa EGL/GLES 运行环境，RADV 需要可读的渲染节点，例如 `sgpu` 驱动提供的 `/dev/dri/renderD128`。
+   在 Termux 原生环境中，一键脚本会通过 `MESA_XCLIPSE_PREFIX` 选择并验证修改版 Mesa Xclipse 构建（RadeonSI OpenGL/GLES 以及 RADV Vulkan）来加速三星 Xclipse GPU。如果未选择有效的原生 Mesa 前缀，则回退到 Termux 自带的 Mesa 和 `mesa-vulkan-icd-radeon` 软件包，通过 Mesa Zink + RADV 运行。Linux 容器则通过 Mesa Zink 使用 glibc 版 RADV Xclipse 驱动。所有路径都依赖 Mesa EGL/GLES，并且需要可读的渲染节点，例如 `sgpu` 驱动提供的 `/dev/dri/renderD128`。
 
-   **Termux Native**
+   **Termux 原生环境（修改版 Mesa）**
 
-   请先安装提供 Zink 的 Mesa 和 Vulkan 加载器，再安装 `mesa-vulkan-icd-radeon` 软件包。该软件包由 Xclipse 分支的 `termux-packages` 构建；请从 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304> 下载 `debs-aarch64-*.tar` 构建产物，解压后安装其中的 `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`：
+   请从 [mesa-xclipse-patches](https://github.com/exfurr-bash/mesa-xclipse-patches) 构建或安装修改版 Mesa Xclipse 到独立前缀，例如 `$HOME/opt/mesa-xclipse-6633133`（修订版 `6633133`，Mesa 26.3.0-devel）。该前缀需要包含 `lib/libEGL_mesa.so`（或 `libEGL_mesa.so.0`）、`lib/dri/radeonsi_dri.so`、`lib/libvulkan_radeon.so`、`share/glvnd/egl_vendor.d/50_mesa.json` 以及 `share/vulkan/icd.d/*radeon*.json` 文件。
+
+   已验证的配置将环境设置保存在 `~/.config/mesa-xclipse/env.sh` 中；该文件导出 `MESA_XCLIPSE_PREFIX` 并根据它设置驱动路径，同时由 `~/.profile`、`~/.bashrc` 和 `~/.zshrc` 加载：
+
+   ```sh
+   [ -r "$HOME/.config/mesa-xclipse/env.sh" ] && . "$HOME/.config/mesa-xclipse/env.sh"
+   ```
+
+   一键启动脚本只需导出 `MESA_XCLIPSE_PREFIX`，脚本会自行验证该前缀并配置会话变量。对于其他应用，请加载 `env.sh`，以便同时设置 `LD_LIBRARY_PATH`、`LIBGL_DRIVERS_PATH`、GLVND EGL/GLX 变量、`VK_DRIVER_FILES`、`MESA_LOADER_DRIVER_OVERRIDE=radeonsi`、`GALLIUM_DRIVER=radeonsi`、`MESA_XCLIPSE_DRM_DEVICE` 和 `LIBGL_KOPPER_DISABLE=1`。如果设备上的 `sgpu` 渲染节点不是 `/dev/dri/renderD128`，请修改 `env.sh` 中的 `MESA_XCLIPSE_DRM_DEVICE`；一键脚本会自动检测并设置该路径。
+
+   如需选择其他前缀，请修改 `env.sh` 中的 `MESA_XCLIPSE_PREFIX`，或在运行一键脚本前导出该变量，然后打开新终端。可使用以下命令确认驱动已被识别：
+
+   ```sh
+   vulkaninfo --summary
+   ```
+
+   输出中应显示 `AMD Radeon Graphics (RADV ...)`，且设备为 `.sgpu`；同时，`EGL_PLATFORM=surfaceless eglinfo` 等 EGL 查询应显示 Xclipse 适配器上的 RadeonSI（`radeonsi`）。
+
+   > [!NOTE]
+   > 修改版 Mesa 会阻止外部内存以及 PRIME/DMA-BUF 导入，以避免受影响的 Xclipse 设备出现已知的 `sgpu` 内核故障。依赖外部缓冲区导入的应用可能无法打开或呈现窗口，合成器的加速呈现也仍在验证中。请保留下方原版 RADV/Zink 回退方案。
+
+   **Termux 原生环境回退方案（原版 RADV + Zink）**
+
+   如果未设置 `MESA_XCLIPSE_PREFIX`，或其指向的前缀不完整，一键脚本会使用 Termux 原版 RADV 软件包。请先安装提供 Zink 的 Mesa 和 Vulkan 加载器，再安装 `mesa-vulkan-icd-radeon` 软件包。该软件包由 Xclipse 分支的 `termux-packages` 构建；请从 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304> 下载 `debs-aarch64-*.tar` 构建产物，解压后安装其中的 `mesa-vulkan-icd-radeon_27.0.0_aarch64.deb`：
 
    ```sh
    pkg install mesa vulkan-loader vulkan-tools
@@ -193,6 +216,7 @@ echo $TERMUX_APP__APK_RELEASE
    如需在 Debian/Ubuntu 容器中手动安装，请安装 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库，从 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 下载 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`，解压后以 root 身份运行其中的 `install.sh`：
 
    ```sh
+   # Ubuntu 26.04 使用本项目的 Mesa 时还需安装 libllvm21
    sudo apt install unzip vulkan-tools libvulkan1 libstdc++6 libwayland-client0 libx11-xcb1 \
        libxcb1 libxcb-dri3-0 libxcb-present0 libxcb-randr0 libxcb-shm0 \
        libxcb-sync1 libxcb-xfixes0 libxshmfence1
@@ -211,11 +235,11 @@ echo $TERMUX_APP__APK_RELEASE
 
    一键脚本会自动配置 Xclipse 图形路径：
 
-   * 使用 `MESA_LOADER_DRIVER_OVERRIDE=zink` 和 `GALLIUM_DRIVER=zink` 启用 Mesa Zink，并通过 `VK_DRIVER_FILES` 指向检测到的 RADV Xclipse ICD；同时清除继承的 `VK_ICD_FILENAMES`、`VK_ADD_DRIVER_FILES`、`TURNIP_KMD` 和 KGSL 变量。
-   * 正常情况下，KWin 会收到指向检测到的 `sgpu` 渲染节点的 `ANLAND_DRM_DEVICE`；若无法确定，会依次回退到 `/dev/dri/renderD128` 和第一个可读的渲染节点。
-   * 如果正常路径无法初始化合成器，可以在运行脚本时设置 `ANLAND_XCLIPSE_SURFACELESS=1`。它会设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`，同时保留 Zink 与 RADV Xclipse ICD 配置。该回退主要用于 KWin；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
-
-   </details>
+   * **原生修改版 Mesa：** 当 `/dev/kgsl-3d0` 不可读、存在可读渲染节点，并且设置了 `TERMUX_VERSION`、`PREFIX` 和有效的 `MESA_XCLIPSE_PREFIX` 时，脚本会导出 `MESA_XCLIPSE_PREFIX`、`LD_LIBRARY_PATH="$MESA_XCLIPSE_PREFIX/lib:$PREFIX/lib"`、`LIBGL_DRIVERS_PATH="$MESA_XCLIPSE_PREFIX/lib/dri"`、`__EGL_VENDOR_LIBRARY_FILENAMES="$MESA_XCLIPSE_PREFIX/share/glvnd/egl_vendor.d/50_mesa.json"`、`__GLX_VENDOR_LIBRARY_NAME=mesa`、`MESA_LOADER_DRIVER_OVERRIDE=radeonsi`、`GALLIUM_DRIVER=radeonsi`、`LIBGL_KOPPER_DISABLE=1`、`MESA_XCLIPSE_DRM_DEVICE=<渲染节点>`，并将 `VK_DRIVER_FILES` 指向该前缀中的 RADV ICD。
+   * **原版原生回退：** 当修改版 Mesa 前缀缺失或不完整时，脚本会导出 `MESA_LOADER_DRIVER_OVERRIDE=zink`、`GALLIUM_DRIVER=zink` 和 `VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json`。
+   * **glibc 容器：** 容器内的 glibc ICD 与 `libvulkan_radeon.so` 优先，并配置 Zink + RADV。脚本会清除继承的 `TERMUX_VERSION`、`PREFIX`、`MESA_XCLIPSE_PREFIX` 及原生 Mesa 驱动变量，避免 Termux 环境影响容器驱动。
+   * **渲染节点：** 正常情况下，KWin 会收到指向检测到的 `sgpu` 渲染节点的 `ANLAND_DRM_DEVICE`；若无法确定，会依次回退到 `/dev/dri/renderD128` 和第一个可读的渲染节点。
+   * **Surfaceless 回退：** 运行脚本时设置 `ANLAND_XCLIPSE_SURFACELESS=1`，可以保留所选的修改版 Mesa/RADV 或 Zink/RADV 配置，但改为设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`，不向 KWin 传递 DRM 设备。该方案主要用于 KWin；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
 
 5. 锁定 XWayland、KWin、Weston、Mutter 和 Mesa 等软件包的版本，避免其受到更新的影响。
 
@@ -260,6 +284,8 @@ echo $TERMUX_APP__APK_RELEASE
 > </details>
 >
 > 如果后续遇到安装或更新其他软件包失败的问题，可以执行 `apt-mark unhold <包名>` 命令并删除 `hold-anland-package` 配置文件以解除版本锁定。
+>
+> 安装在 `$HOME/opt` 下的原生修改版 Mesa 独立于 Termux 软件包管理器；锁定或更新系统 Mesa 软件包时，请保留这些文件。
 
 ## 使用
 
@@ -312,7 +338,7 @@ echo $TERMUX_APP__APK_RELEASE
 > [!TIP]
 >
 > * 如果桌面黑屏的话，可以尝试先打开“Anland Termux”应用并将其放在后台，然后再运行一键脚本。
-> * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。对于搭载三星 Xclipse GPU 的设备，请使用下方注释中的 Zink + RADV Xclipse 方案替换 Freedreno (KGSL) 方案。在手动启动命令中，请将 `VK_DRIVER_FILES` 指向检测到的 Xclipse ICD，并将 `ANLAND_DRM_DEVICE` 设置为 `sgpu` 渲染节点（例如 `/dev/dri/renderD128`），或保留 surfaceless 回退设置（`ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`）。使用一键脚本时会自动选择 `ANLAND_DRM_DEVICE`，也可通过 `ANLAND_XCLIPSE_SURFACELESS=1` 启用 surfaceless 回退方案。
+> * 如果使用一键脚本无法进入 KDE Plasma 桌面或者桌面会话容易崩溃的话，则可以根据实际运行环境使用以下的命令手动启动桌面会话。**请留意命令中的注释，根据实际情况进行选择。** 目前以下命令的限制是无法启动 PipeWire 音频服务，还需要在“Anland Termux”应用的设置里**关闭麦克风和摄像头的转发** 。对于搭载三星 Xclipse GPU 的设备，请按实际情况使用下方注释中的修改版 Mesa（Termux 原生环境）或 Zink + RADV（Linux 容器及原生回退方案）替换 Freedreno (KGSL) 方案。在手动启动命令中，请将 `VK_DRIVER_FILES` 指向检测到的 Xclipse ICD，并将 `ANLAND_DRM_DEVICE` 设置为 `sgpu` 渲染节点（例如 `/dev/dri/renderD128`），或保留 surfaceless 回退设置（`ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`）。使用一键脚本时会自动选择 `ANLAND_DRM_DEVICE`，也可通过 `ANLAND_XCLIPSE_SURFACELESS=1` 启用 surfaceless 回退方案。
 >
 >   <details>
 >   <summary>Linux 容器</summary>
@@ -325,10 +351,11 @@ echo $TERMUX_APP__APK_RELEASE
 >   export QT_QPA_PLATFORM=wayland XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE
 >   export ANLAND_SOCKET=/tmp/anland/display_daemon.sock ANLAND=1
 >   
->   # 对于 PRoot 容器：
->   export ANLAND_NO_DRM_DEVICE=1 EGL_PLATFORM=surfaceless
+>   # 无法直接使用 DRM 设备时，使用以下回退配置
+>   # unset ANLAND_DRM_DEVICE
+>   # export ANLAND_NO_DRM_DEVICE=1 EGL_PLATFORM=surfaceless
 >   
->   # 对于 Chroot/LXC 容器：
+>   # 常规路径，使用可读的渲染节点
 >   export ANLAND_DRM_DEVICE=/dev/dri/renderD128
 >   
 >   # 开启 DMA-BUF 同步优化
@@ -337,8 +364,10 @@ echo $TERMUX_APP__APK_RELEASE
 >   # 为搭载 Adreno GPU 的设备启用 Freedreno (KGSL) 驱动
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
 >   
->   # 对于搭载三星 Xclipse GPU 的设备，改用 Zink + RADV Xclipse 驱动（并取消上面的 KGSL 变量）：
->   # 保留上方按容器类型选择的 ANLAND_DRM_DEVICE / ANLAND_NO_DRM_DEVICE 和 EGL_PLATFORM 设置。
+>   # 对于 Linux 容器中搭载三星 Xclipse GPU 的设备，改用 Zink + RADV Xclipse 驱动（并取消上面的 KGSL 变量）：
+>   # unset TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS VK_ICD_FILENAMES VK_ADD_DRIVER_FILES
+>   # unset ANLAND_NO_DRM_DEVICE EGL_PLATFORM
+>   # export ANLAND_DRM_DEVICE=/dev/dri/renderD128
 >   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
 >
 >   export XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -386,8 +415,12 @@ echo $TERMUX_APP__APK_RELEASE
 >   # 为搭载 Adreno GPU 的设备启用 Freedreno (KGSL) 驱动
 >   export MESA_LOADER_DRIVER_OVERRIDE=kgsl TURNIP_KMD=kgsl GALLIUM_DRIVER=freedreno FD_FORCE_KGSL=1 XWAYLAND_FORCE_KGSL_SURFACELESS=1
 >   
->   # 对于搭载三星 Xclipse GPU 的设备，改用 Zink + RADV Xclipse 驱动（并取消上面的 KGSL 变量）：
->   # 保留上面的 ANLAND_NO_DRM_DEVICE=1 EGL_PLATFORM=surfaceless，或改为 ANLAND_DRM_DEVICE=/dev/dri/renderD128。
+>   # 对于搭载三星 Xclipse GPU 的设备，使用修改版原生 Mesa 时，请先加载 ~/.config/mesa-xclipse/env.sh，取消上面的 KGSL 行，并设置：
+>   # unset TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS VK_ICD_FILENAMES VK_ADD_DRIVER_FILES ANLAND_NO_DRM_DEVICE EGL_PLATFORM
+>   # export ANLAND_DRM_DEVICE=/dev/dri/renderD128
+>
+>   # 如果改用 Termux 原版 RADV 软件包，还需清除修改版 Mesa 变量并使用 Zink + RADV：
+>   # unset LD_LIBRARY_PATH LIBGL_DRIVERS_PATH __EGL_VENDOR_LIBRARY_FILENAMES __GLX_VENDOR_LIBRARY_NAME LIBGL_KOPPER_DISABLE MESA_XCLIPSE_PREFIX MESA_XCLIPSE_DRM_DEVICE
 >   # export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=$PREFIX/share/vulkan/icd.d/radeon_icd.json
 >
 >   rm -f $XDG_RUNTIME_DIR/wayland-* > /dev/null 2>&1

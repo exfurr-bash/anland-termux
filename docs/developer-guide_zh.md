@@ -59,10 +59,12 @@ APK 内保留 `CompatibleBridge.main()` 和对应的 R8 keep 规则，供旧版 
 三个一键启动脚本都会在启动时选择图形路径，并在清除继承的驱动选择变量后配置会话环境：
 
 - **Freedreno / Turnip（KGSL）：** 当 `/dev/kgsl-3d0` 可读时使用。脚本会设置 `MESA_LOADER_DRIVER_OVERRIDE=kgsl`、`TURNIP_KMD=kgsl`、`GALLIUM_DRIVER=freedreno`、`FD_FORCE_KGSL=1` 和 `XWAYLAND_FORCE_KGSL_SURFACELESS=1`。
-- **三星 Xclipse：** 当 `/dev/kgsl-3d0` 不可读，Xclipse RADV ICD 及其 `libvulkan_radeon.so` 可读，并且存在可读的 `/dev/dri/renderD*` 节点时使用。ICD 查找会优先选择 glibc 容器驱动（`/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json` 与 `/usr/lib/xclipse/libvulkan_radeon.so`），并在设置了 `TERMUX_VERSION` 和 `PREFIX` 时回退到 Termux 原生驱动（`$PREFIX/share/vulkan/icd.d/radeon_icd.json` 与 `$PREFIX/lib/libvulkan_radeon.so`）。脚本会设置 `MESA_LOADER_DRIVER_OVERRIDE=zink`、`GALLIUM_DRIVER=zink`，将 `VK_DRIVER_FILES` 指向检测到的 ICD，并把检测到的渲染节点通过 `ANLAND_DRM_DEVICE` 传给 KWin。渲染节点检测会扫描可读的 `/dev/dri/renderD*` 节点，优先选择 `/sys/class/drm/<节点>/device/uevent` 中含 `DRIVER=sgpu`（或驱动符号链接解析为 `sgpu`）的节点，否则回退到 `/dev/dri/renderD128`，再回退到第一个可读节点。
-- **Surfaceless 回退：** 在运行任意一键脚本前设置 `ANLAND_XCLIPSE_SURFACELESS=1`，可以保留 Zink 与 RADV Xclipse ICD，但不向 KWin 传递 DRM 设备，而是设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`。该方案主要在常规 Xclipse 设备路径无法初始化 KWin 时使用；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
+- **三星 Xclipse — Termux 原生修改版 Mesa：** 当 KGSL 不可用、存在可读的 `/dev/dri/renderD*` 节点，并且设置了 `TERMUX_VERSION`、`PREFIX` 和 `MESA_XCLIPSE_PREFIX` 时使用。脚本会验证该前缀：要求存在可读的 `lib/libEGL_mesa.so`（或 `libEGL_mesa.so.0`）、`lib/dri/radeonsi_dri.so`、`lib/libvulkan_radeon.so`、`share/glvnd/egl_vendor.d/50_mesa.json` 和 `share/vulkan/icd.d/*radeon*.json`，并选择第一个匹配的 `radeon*.json` 作为 ICD。脚本会设置 `MESA_XCLIPSE_PREFIX`（规范化为不带末尾斜杠的路径）、`MESA_LOADER_DRIVER_OVERRIDE=radeonsi`、`GALLIUM_DRIVER=radeonsi`、`LIBGL_DRIVERS_PATH=$prefix/lib/dri`、`LD_LIBRARY_PATH=$prefix/lib:$PREFIX/lib`、`__EGL_VENDOR_LIBRARY_FILENAMES=$prefix/share/glvnd/egl_vendor.d/50_mesa.json`、`__GLX_VENDOR_LIBRARY_NAME=mesa`、`MESA_XCLIPSE_DRM_DEVICE=<渲染节点>`、`LIBGL_KOPPER_DISABLE=1`，并将 `VK_DRIVER_FILES` 指向该前缀中的 ICD。
+- **三星 Xclipse — 回退与容器：** 未选择有效的原生修改版 Mesa 前缀时，脚本会配置 Mesa Zink + RADV Xclipse 驱动。ICD 查找会优先选择 glibc 容器驱动（`/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json` 与 `/usr/lib/xclipse/libvulkan_radeon.so`），并在设置了 `TERMUX_VERSION` 和 `PREFIX` 时回退到 Termux 原版原生驱动（`$PREFIX/share/vulkan/icd.d/radeon_icd.json` 与 `$PREFIX/lib/libvulkan_radeon.so`）。如果在 `/usr` 下检测到容器版 Xclipse ICD 或驱动库，脚本会取消继承的 `TERMUX_VERSION`、`PREFIX` 和 `MESA_XCLIPSE_PREFIX`，使容器选择和会话设置都保持在容器运行环境中。该路径会设置 `MESA_LOADER_DRIVER_OVERRIDE=zink`、`GALLIUM_DRIVER=zink`，并将 `VK_DRIVER_FILES` 指向检测到的 ICD。只有在可读的 ICD 及其 `libvulkan_radeon.so` 同时存在，并且存在可读的 `/dev/dri/renderD*` 节点时，才会选择 Xclipse 路径。
+- **渲染节点检测：** 扫描可读的 `/dev/dri/renderD*` 节点，优先选择 `/sys/class/drm/<节点>/device/uevent` 中含 `DRIVER=sgpu`（或驱动符号链接解析为 `sgpu`）的节点，否则回退到 `/dev/dri/renderD128`，再回退到第一个可读节点。KWin 会收到设置为检测到的渲染节点的 `ANLAND_DRM_DEVICE`，修改版 Mesa 路径还会将其用于 `MESA_XCLIPSE_DRM_DEVICE`。
+- **Surfaceless 回退：** 在运行任意一键脚本前设置 `ANLAND_XCLIPSE_SURFACELESS=1`，可以保留所选的 Xclipse 栈（修改版 Mesa/RADV 或 Zink/RADV），但取消设置 `ANLAND_DRM_DEVICE`，改为设置 `ANLAND_NO_DRM_DEVICE=1` 和 `EGL_PLATFORM=surfaceless`，而不向 KWin 传递 DRM 设备。该方案主要在常规 Xclipse 设备路径无法初始化 KWin 时使用；Weston 和 Mutter 的 Anland 后端本身已使用 surfaceless EGL。
 
-公共环境设置会清除继承的 `ANLAND_DRM_DEVICE`、`ANLAND_NO_DRM_DEVICE`、`EGL_PLATFORM`、`MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`FD_FORCE_KGSL`、`XWAYLAND_FORCE_KGSL_SURFACELESS`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 和 `VK_ADD_DRIVER_FILES`。`ANLAND_XCLIPSE_SURFACELESS` 会被有意保留，使其在上述重置后仍然生效。
+公共环境设置会清除继承的 `ANLAND_DRM_DEVICE`、`ANLAND_NO_DRM_DEVICE`、`EGL_PLATFORM`、`MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`LD_LIBRARY_PATH`、`LIBGL_DRIVERS_PATH`、`LIBGL_ALWAYS_SOFTWARE`、`LIBGL_ALWAYS_INDIRECT`、`LIBGL_KOPPER_DISABLE`、`__EGL_VENDOR_LIBRARY_FILENAMES`、`__GLX_VENDOR_LIBRARY_NAME`、`MESA_XCLIPSE_PREFIX`、`MESA_XCLIPSE_DRM_DEVICE`、`FD_FORCE_KGSL`、`XWAYLAND_FORCE_KGSL_SURFACELESS`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 和 `VK_ADD_DRIVER_FILES`。检测在清除之前完成；`enable_xclipse` 只有在原生修改版 Mesa 路径生效时才重新导出 `MESA_XCLIPSE_PREFIX`。`ANLAND_XCLIPSE_SURFACELESS` 会被有意保留，使其在上述重置后仍然生效。
 
 #### KDE Plasma
 
@@ -71,7 +73,7 @@ APK 内保留 `CompatibleBridge.main()` 和对应的 R8 keep 规则，供旧版 
 - `ANLAND_PLASMA_DEBUG=1`：取消 `startplasma-wayland`、KWin 和 Plasma 会话的标准输出及标准错误重定向，使启动日志直接显示在当前终端。默认值为 `0`。该变量本身不会修改 Qt 日志分类；需要更详细的 KWin 日志时，应同时设置 `QT_LOGGING_RULES`。
 - `ANLAND_AUDIO_DEBUG=1`：为 PipeWire、`pipewire-pulse` 和 WirePlumber 启用详细日志，分别设置脚本内使用的 `PIPEWIRE_DEBUG` 和 `WIREPLUMBER_DEBUG`。日志保存在 Anland Socket 所在目录；默认通常为 Termux 中的 `$TMPDIR/anland/` 或容器中的 `/tmp/anland/`。
 - `ANLAND_SKIP_IMPLICIT_SYNC_WAIT`：仅在未设置时默认赋值为 `1`，允许带补丁的 KWin 跳过额外的 dma-buf 隐式同步等待。已有值会保留并导出；在启动脚本前设置 `ANLAND_SKIP_IMPLICIT_SYNC_WAIT=0` 可保留该等待。
-- `ANLAND_XCLIPSE_SURFACELESS=1`：强制使用上文所述的 Zink/RADV Xclipse surfaceless 回退路径。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：强制使用上文所述的 Xclipse（原生修改版 Mesa 或 Zink/RADV）surfaceless 回退路径。
 
 例如，同时显示 Plasma、KWin 和音频服务的调试输出：
 
@@ -89,7 +91,7 @@ scripts/startplasma-anland.sh
 - `ANLAND_WESTON_DEBUG=1`：向 Weston 添加 `--debug`，启用 `weston_debug_v1` 调试协议和 Weston 截图接口。它不会自动订阅更多日志分类。
 - `ANLAND_AUDIO_DEBUG=1`：为 PipeWire、`pipewire-pulse` 和 WirePlumber 启用详细日志。
 - `ANLAND_LOG_DIR=<目录>`：指定音频服务日志目录；默认是 `$XDG_RUNTIME_DIR/anland-logs`。
-- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Zink/RADV Xclipse surfaceless 回退路径。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Xclipse（原生修改版 Mesa 或 Zink/RADV）surfaceless 回退路径。
 
 例如：
 
@@ -113,7 +115,7 @@ scripts/startweston-anland.sh
 - `GNOME_WAYLAND_DISPLAY=<Socket 名称>`：修改 Wayland Socket 名称，默认值为 `wayland-anland`。
 - `ANLAND_SOCKET=<路径>`：覆盖 Anland 显示守护程序的 Socket 路径。
 - `ANLAND_LOG_DIR=<目录>`：修改 GNOME 会话、XSettings、D-Bus 和音频日志目录，默认值为 `$XDG_RUNTIME_DIR/anland-logs`。
-- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Zink/RADV Xclipse surfaceless 回退路径。
+- `ANLAND_XCLIPSE_SURFACELESS=1`：为该会话强制使用 Xclipse（原生修改版 Mesa 或 Zink/RADV）surfaceless 回退路径。
 
 该脚本通过 `dbus-run-session` 启动 GNOME，准备 Anland GNOME 会话定义；当容器系统 D-Bus 不可用时启动私有兼容系统总线；当用户 systemd 管理器不可用时回退到独立的 GNOME 会话服务。在 Termux 原生会话中，脚本会等待 Mutter 发布 XWayland 环境后再启动 XSettings 服务，使 X11 应用获得正确的缩放信息。
 
@@ -213,7 +215,7 @@ scripts/startplasma-anland.sh
 排查高通 GPU 卡死或渲染错误时，还可按现象单独尝试 `TU_DEBUG=flushall`、`TU_DEBUG=syncdraw`、`FD_MESA_DEBUG=flush` 等选项。这些选项会强制同步、刷新缓存或改变渲染路径，可能显著降低性能并掩盖时序问题，因此不应作为正常启动配置，也不应一次启用大量选项。
 
 > [!NOTE]
-> 三个启动脚本都会自动选择图形路径。当 `/dev/kgsl-3d0` 可读时使用 Freedreno/Turnip；否则需要存在 Xclipse RADV ICD 和可读的 `/dev/dri/renderD*` 节点，脚本随后配置基于 RADV 的 Mesa Zink，并选择 `sgpu` 渲染节点（依次回退到 `/dev/dri/renderD128` 和第一个可读节点）。脚本会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 等驱动选择变量。不要用这些变量绕过脚本的设备检测来收集日志；如需强制图形路径，应先确认 Termux 原生环境和容器环境的设备节点及驱动能力；对于 Xclipse，`ANLAND_XCLIPSE_SURFACELESS=1` 是受支持的 KWin 回退方案。
+> 三个启动脚本都会自动选择图形路径。当 `/dev/kgsl-3d0` 可读时使用 Freedreno/Turnip；否则需要存在 Xclipse ICD 和可读的 `/dev/dri/renderD*` 节点。在 Termux 原生环境中，经过验证的 `MESA_XCLIPSE_PREFIX` 会选择修改版 Mesa 的 RadeonSI/RADV 栈；否则脚本会配置 Mesa Zink + 原版原生 RADV 软件包（容器中则使用 glibc 版 RADV Xclipse 驱动），并选择 `sgpu` 渲染节点（依次回退到 `/dev/dri/renderD128` 和第一个可读节点）。脚本会清除继承的 `MESA_LOADER_DRIVER_OVERRIDE`、`TURNIP_KMD`、`GALLIUM_DRIVER`、`VK_DRIVER_FILES`、`VK_ICD_FILENAMES`、`LD_LIBRARY_PATH`、`LIBGL_DRIVERS_PATH`、`MESA_XCLIPSE_PREFIX` 等驱动选择变量。不要用这些变量绕过脚本的设备检测来收集日志；如需强制图形路径，应先确认 Termux 原生环境和容器环境的设备节点及驱动能力；对于 Xclipse，`ANLAND_XCLIPSE_SURFACELESS=1` 是受支持的 KWin 回退方案。
 
 ## 构建
 
@@ -358,12 +360,13 @@ Termux 软件包关联的 Pull request：https://github.com/lfdevs/termux-packag
 
 Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packages/pull/25
 
-### RADV Xclipse
+### Mesa 与 RADV Xclipse
 
-三星 Xclipse GPU 通过 Mesa Zink 使用修改版 RADV Vulkan 驱动。本仓库使用以下两种预构建产物，不自行编译 RADV：
+三星 Xclipse GPU 通过同时提供原生 RadeonSI（OpenGL/GLES）与 RADV（Vulkan）的修改版 Mesa 构建进行加速。本仓库不自行构建 Mesa，一键脚本和容器镜像使用的变体如下：
 
-- **Termux 原生环境：** 由 <https://github.com/NoNameWasDefined/termux-packages> 的 `radv-xclipse` 分支构建的 `mesa-vulkan-icd-radeon` Termux 软件包。它会安装 `$PREFIX/lib/libvulkan_radeon.so` 和 `$PREFIX/share/vulkan/icd.d/radeon_icd.json`。已验证的产物来自 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>。
-- **glibc 容器：** 来自 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 的 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`。其 `install.sh` 会安装 `/usr/lib/xclipse/libvulkan_radeon.so` 和 `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`。该下载地址记录在 `images/packages.json` 的 `xclipse` 键下，并以 `XCLIPSE_URL` 传给 Dockerfile。该驱动需要 glibc 2.29 或更新版本，以及镜像 Dockerfile 中安装的 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库。
+- **Termux 原生修改版 Mesa：** 一键脚本优先使用通过 `MESA_XCLIPSE_PREFIX` 选择的用户安装 Xclipse Mesa 前缀（例如 `$HOME/opt/mesa-xclipse-6633133`）。在 Galaxy A55 上测试的构建是来自 <https://github.com/exfurr-bash/mesa-xclipse-patches> 的修订版 `6633133`（Mesa 26.3.0-devel），包含 RadeonSI、RADV、Zink、Softpipe、GLVND EGL/GLX 以及 EGL X11/Wayland 平台。其 `share/vulkan/icd.d/radeon_icd.aarch64.json` 指向该前缀自己的 `lib/libvulkan_radeon.so`。设备配置通过 `~/.config/mesa-xclipse/env.sh` 导出该前缀和驱动路径。补丁系列会阻止外部内存以及 PRIME/DMA-BUF 导入，以避免尚未解决的 `sgpu` 内核故障；依赖外部缓冲区导入的应用可能失败，合成器的直接加速呈现也尚未验证。
+- **Termux 原生回退：** `mesa` 软件包以及由 <https://github.com/NoNameWasDefined/termux-packages> 的 `radv-xclipse` 分支构建的 `mesa-vulkan-icd-radeon`。它会安装 `$PREFIX/lib/libvulkan_radeon.so` 和 `$PREFIX/share/vulkan/icd.d/radeon_icd.json`。已验证的产物来自 <https://github.com/NoNameWasDefined/termux-packages/actions/runs/40779260304>。当 `MESA_XCLIPSE_PREFIX` 未设置或无效时，与 Mesa Zink 配合使用。
+- **glibc 容器：** 来自 <https://github.com/JimVulkan/radv-xclipse/releases/tag/v1.9.5> 的 `radv-xclipse-glibc-27.0.0-devel-1fb017b.zip`。其 `install.sh` 会安装 `/usr/lib/xclipse/libvulkan_radeon.so` 和 `/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json`。该下载地址记录在 `images/packages.json` 的 `xclipse` 键下，并以 `XCLIPSE_URL` 传给 Dockerfile。该驱动需要 glibc 2.29 或更新版本，以及镜像 Dockerfile 中安装的 X11/xcb、Wayland、Vulkan 加载器和 C++ 运行库，并与 Mesa Zink 配合使用。
 
 ## GitHub Actions
 
@@ -418,7 +421,7 @@ Termux 软件包关联的 Pull requests：https://github.com/lfdevs/termux-packa
 
 [手动触发此工作流](../.github/workflows/build-termux-desktops.yml) 可构建 XWayland、KWin、LayerShellQt、Weston、Mutter 和 GNOME Shell 的 aarch64 软件包。每个任务检出 `lfdevs/termux-packages` 的指定提交，上传软件包和 `sha256sums.txt`。原生 RADV 软件包需单独安装。
 
-运行 `bash tests/xclipse.sh` 可验证三个脚本的驱动选择逻辑。如果在 `/usr` 下检测到容器版 Xclipse ICD 或驱动库，脚本在启动会话与选择驱动时都会忽略继承的 `TERMUX_VERSION` 和 `PREFIX`。
+运行 `bash tests/xclipse.sh` 可验证三个脚本的驱动选择及环境设置逻辑。测试覆盖 KGSL 优先级、渲染节点选择、原生修改版 Mesa 检测与变量配置（包括带末尾斜杠的前缀，以及前缀无效时回退到原版原生 Zink/RADV）、容器 ICD 优先级及对继承的 `TERMUX_VERSION`、`PREFIX` 和 `MESA_XCLIPSE_PREFIX` 的隔离，以及修改版 Mesa 和原版 Zink/RADV 的 surfaceless 回退。如果在 `/usr` 下检测到容器版 Xclipse ICD 或驱动库，脚本在启动会话与选择驱动时都会忽略继承的 Termux 变量。
 
 ### Build Docker Images
 

@@ -23,6 +23,7 @@ ANLAND_HAVE_KGSL=0
 ANLAND_HAVE_XCLIPSE=0
 ANLAND_XCLIPSE_ICD=
 ANLAND_XCLIPSE_RENDER_NODE=
+ANLAND_XCLIPSE_MESA_PREFIX=
 
 if [[ -r /dev/kgsl-3d0 ]]; then
     ANLAND_HAVE_KGSL=1
@@ -31,8 +32,36 @@ fi
 # A container can inherit Termux variables. Keep session setup and ICD
 # selection in the same runtime, including GNOME's D-Bus child processes.
 if [[ -e /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json || -e /usr/lib/xclipse/libvulkan_radeon.so ]]; then
-    unset TERMUX_VERSION PREFIX
+    unset TERMUX_VERSION PREFIX MESA_XCLIPSE_PREFIX
 fi
+
+find_xclipse_mesa_icd() {
+    local prefix=${1%/}
+    local icd
+
+    for icd in "$prefix"/share/vulkan/icd.d/*radeon*.json; do
+        if [[ -r $icd ]]; then
+            printf '%s\n' "$icd"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_xclipse_mesa_prefix() {
+    local prefix=${MESA_XCLIPSE_PREFIX:-}
+
+    # The native Mesa Xclipse installation selected by MESA_XCLIPSE_PREFIX
+    # provides RadeonSI plus RADV and is only valid in Termux native.
+    [[ -n ${TERMUX_VERSION:-} && -n ${PREFIX:-} && -n $prefix ]] || return 1
+    prefix=${prefix%/}
+    [[ -r $prefix/lib/libEGL_mesa.so || -r $prefix/lib/libEGL_mesa.so.0 ]] || return 1
+    [[ -r $prefix/lib/dri/radeonsi_dri.so ]] || return 1
+    [[ -r $prefix/lib/libvulkan_radeon.so ]] || return 1
+    [[ -r $prefix/share/glvnd/egl_vendor.d/50_mesa.json ]] || return 1
+    find_xclipse_mesa_icd "$prefix" >/dev/null || return 1
+    printf '%s\n' "$prefix"
+}
 
 find_xclipse_icd() {
     local prefix=${PREFIX:-}
@@ -89,12 +118,25 @@ find_xclipse_render_node() {
 }
 
 if [[ $ANLAND_HAVE_KGSL -eq 0 ]]; then
-    if ANLAND_XCLIPSE_ICD=$(find_xclipse_icd) &&
-        ANLAND_XCLIPSE_RENDER_NODE=$(find_xclipse_render_node); then
-        ANLAND_HAVE_XCLIPSE=1
+    ANLAND_XCLIPSE_RENDER_NODE=$(find_xclipse_render_node) || ANLAND_XCLIPSE_RENDER_NODE=
+    if [[ -n $ANLAND_XCLIPSE_RENDER_NODE ]]; then
+        if [[ -n ${MESA_XCLIPSE_PREFIX:-} ]] &&
+            ANLAND_XCLIPSE_MESA_PREFIX=$(find_xclipse_mesa_prefix); then
+            ANLAND_XCLIPSE_ICD=$(find_xclipse_mesa_icd "$ANLAND_XCLIPSE_MESA_PREFIX") ||
+                ANLAND_XCLIPSE_ICD=
+        fi
+        if [[ -z $ANLAND_XCLIPSE_ICD ]] && ANLAND_XCLIPSE_ICD=$(find_xclipse_icd); then
+            ANLAND_XCLIPSE_MESA_PREFIX=
+        fi
+        if [[ -n $ANLAND_XCLIPSE_ICD ]]; then
+            ANLAND_HAVE_XCLIPSE=1
+        else
+            ANLAND_XCLIPSE_RENDER_NODE=
+            ANLAND_XCLIPSE_MESA_PREFIX=
+        fi
     else
         ANLAND_XCLIPSE_ICD=
-        ANLAND_XCLIPSE_RENDER_NODE=
+        ANLAND_XCLIPSE_MESA_PREFIX=
     fi
 fi
 
@@ -272,6 +314,10 @@ set_common_environment() {
     unset DISPLAY
     unset ANLAND ANLAND_NO_DRM_DEVICE ANLAND_DRM_DEVICE EGL_PLATFORM
     unset MESA_LOADER_DRIVER_OVERRIDE TURNIP_KMD GALLIUM_DRIVER
+    unset LD_LIBRARY_PATH
+    unset LIBGL_DRIVERS_PATH LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT LIBGL_KOPPER_DISABLE
+    unset __EGL_VENDOR_LIBRARY_FILENAMES __GLX_VENDOR_LIBRARY_NAME
+    unset MESA_XCLIPSE_PREFIX MESA_XCLIPSE_DRM_DEVICE
     unset FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
     unset VK_DRIVER_FILES VK_ICD_FILENAMES VK_ADD_DRIVER_FILES
 
@@ -334,10 +380,25 @@ enable_kgsl() {
 }
 
 enable_xclipse() {
-    export MESA_LOADER_DRIVER_OVERRIDE=zink
-    export GALLIUM_DRIVER=zink
+    if [[ -n ${ANLAND_XCLIPSE_MESA_PREFIX:-} ]]; then
+        local prefix=${ANLAND_XCLIPSE_MESA_PREFIX%/}
+        local termux_prefix=${PREFIX%/}
+        export MESA_XCLIPSE_PREFIX="$prefix"
+        export MESA_LOADER_DRIVER_OVERRIDE=radeonsi
+        export GALLIUM_DRIVER=radeonsi
+        export LIBGL_DRIVERS_PATH="$prefix/lib/dri"
+        export LD_LIBRARY_PATH="$prefix/lib${termux_prefix:+:$termux_prefix/lib}"
+        export __EGL_VENDOR_LIBRARY_FILENAMES="$prefix/share/glvnd/egl_vendor.d/50_mesa.json"
+        export __GLX_VENDOR_LIBRARY_NAME=mesa
+        export MESA_XCLIPSE_DRM_DEVICE="$ANLAND_XCLIPSE_RENDER_NODE"
+        export LIBGL_KOPPER_DISABLE=1
+        unset LIBGL_ALWAYS_SOFTWARE LIBGL_ALWAYS_INDIRECT
+    else
+        export MESA_LOADER_DRIVER_OVERRIDE=zink
+        export GALLIUM_DRIVER=zink
+    fi
     export VK_DRIVER_FILES="$ANLAND_XCLIPSE_ICD"
-    unset VK_ICD_FILENAMES TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
+    unset VK_ICD_FILENAMES VK_ADD_DRIVER_FILES TURNIP_KMD FD_FORCE_KGSL XWAYLAND_FORCE_KGSL_SURFACELESS
 
     # The normal path gives KWin the sgpu render device. Surfaceless EGL is
     # available as an explicit fallback for setups where KWin cannot use it.
